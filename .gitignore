@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+*.local
+# Real inventory data must never be committed
+*.xlsx
+*.xls
+*.csv
+*備份*.json
+backup*.json

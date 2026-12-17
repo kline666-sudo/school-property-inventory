@@ -1,0 +1,260 @@
+import { getDB, newId, nowISO } from '../database/db';
+import type {
+  Asset,
+  BackupData,
+  ImportRow,
+  InventoryRecord,
+  InventoryYear,
+  LocationCode,
+  RecordStatus,
+  UnknownAsset,
+} from '../types';
+import { suffixOf } from './core';
+
+export const BACKUP_VERSION = 1;
+
+// ---------- Years ----------
+export async function listYears(): Promise<InventoryYear[]> {
+  const db = await getDB();
+  const years = (await db.getAll('inventoryYears')) as InventoryYear[];
+  return years.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function createYear(yearName: string): Promise<InventoryYear> {
+  const name = yearName.trim();
+  if (!name) throw new Error('請輸入年度名稱。');
+  const years = await listYears();
+  if (years.some((y) => y.yearName === name)) throw new Error(`年度「${name}」已存在。`);
+  const year: InventoryYear = { id: newId(), yearName: name, createdAt: nowISO() };
+  const db = await getDB();
+  await db.put('inventoryYears', year);
+  return year;
+}
+
+/** Delete only this year's records + unknown assets. Assets and other years are untouched. */
+export async function resetYear(yearId: string): Promise<{ records: number; unknown: number }> {
+  const db = await getDB();
+  const tx = db.transaction(['inventoryRecords', 'unknownAssets'], 'readwrite');
+  const recKeys = await tx.objectStore('inventoryRecords').index('by-year').getAllKeys(yearId);
+  const unkKeys = await tx.objectStore('unknownAssets').index('by-year').getAllKeys(yearId);
+  for (const k of recKeys) await tx.objectStore('inventoryRecords').delete(k);
+  for (const k of unkKeys) await tx.objectStore('unknownAssets').delete(k);
+  await tx.done;
+  return { records: recKeys.length, unknown: unkKeys.length };
+}
+
+export async function countYearRecords(yearId: string): Promise<{ records: number; unknown: number }> {
+  const db = await getDB();
+  const records = await db.countFromIndex('inventoryRecords', 'by-year', yearId);
+  const unknown = await db.countFromIndex('unknownAssets', 'by-year', yearId);
+  return { records, unknown };
+}
+
+// ---------- Assets ----------
+export async function listAssets(): Promise<Asset[]> {
+  const db = await getDB();
+  const assets = (await db.getAll('assets')) as Asset[];
+  return assets.sort((a, b) => a.assetNumber.localeCompare(b.assetNumber));
+}
+
+export async function importAssets(rows: ImportRow[]): Promise<number> {
+  const db = await getDB();
+  const tx = db.transaction('assets', 'readwrite');
+  const now = nowISO();
+  for (const row of rows) {
+    const asset: Asset = {
+      id: newId(),
+      assetNumber: row.assetNumber,
+      suffix: suffixOf(row.assetNumber),
+      itemName: row.itemName,
+      useUntil: row.useUntil,
+      originalLocation: row.originalLocation,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await tx.store.put(asset);
+  }
+  await tx.done;
+  return rows.length;
+}
+
+export async function searchAssetsBySuffix(suffix: string): Promise<Asset[]> {
+  const db = await getDB();
+  return (await db.getAllFromIndex('assets', 'by-suffix', suffix)) as Asset[];
+}
+
+// ---------- Inventory records ----------
+export async function listRecords(yearId: string): Promise<InventoryRecord[]> {
+  const db = await getDB();
+  return (await db.getAllFromIndex('inventoryRecords', 'by-year', yearId)) as InventoryRecord[];
+}
+
+export async function saveRecord(input: {
+  inventoryYearId: string;
+  assetId: string;
+  status: RecordStatus;
+  newLocation: LocationCode | null;
+}): Promise<InventoryRecord> {
+  if (input.status === 'found' && !input.newLocation) {
+    throw new Error('財產存在時，必須選擇目前實際存放位置（A～F）。');
+  }
+  const db = await getDB();
+  const existing = (await db.getFromIndex('inventoryRecords', 'by-year-asset', [
+    input.inventoryYearId,
+    input.assetId,
+  ])) as InventoryRecord | undefined;
+  const now = nowISO();
+  const record: InventoryRecord = {
+    id: existing?.id ?? newId(),
+    inventoryYearId: input.inventoryYearId,
+    assetId: input.assetId,
+    status: input.status,
+    newLocation: input.status === 'found' ? input.newLocation : null,
+    inventoriedAt: now,
+    updatedAt: now,
+  };
+  await db.put('inventoryRecords', record);
+  return record;
+}
+
+// ---------- Unknown assets ----------
+export async function listUnknown(yearId: string): Promise<UnknownAsset[]> {
+  const db = await getDB();
+  const list = (await db.getAllFromIndex('unknownAssets', 'by-year', yearId)) as UnknownAsset[];
+  return list.sort((a, b) => a.scannedSuffix.localeCompare(b.scannedSuffix));
+}
+
+export async function findUnknown(yearId: string, suffix: string): Promise<UnknownAsset | undefined> {
+  const db = await getDB();
+  return (await db.getFromIndex('unknownAssets', 'by-year-suffix', [yearId, suffix])) as
+    | UnknownAsset
+    | undefined;
+}
+
+export async function saveUnknown(input: {
+  inventoryYearId: string;
+  scannedSuffix: string;
+  itemName: string;
+  newLocation: LocationCode | null;
+  status: RecordStatus;
+  note: string;
+}): Promise<UnknownAsset> {
+  if (input.status === 'found' && !input.newLocation) {
+    throw new Error('財產存在時，必須選擇目前實際存放位置（A～F）。');
+  }
+  if (!input.itemName.trim()) throw new Error('請填寫不明財產的內容物名稱。');
+  const existing = await findUnknown(input.inventoryYearId, input.scannedSuffix);
+  const now = nowISO();
+  const item: UnknownAsset = {
+    id: existing?.id ?? newId(),
+    inventoryYearId: input.inventoryYearId,
+    scannedSuffix: input.scannedSuffix,
+    itemName: input.itemName.trim(),
+    newLocation: input.status === 'found' ? input.newLocation : null,
+    status: input.status,
+    note: input.note.trim(),
+    inventoriedAt: now,
+    updatedAt: now,
+  };
+  const db = await getDB();
+  await db.put('unknownAssets', item);
+  return item;
+}
+
+export async function deleteUnknown(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('unknownAssets', id);
+}
+
+// ---------- Backup / restore ----------
+export async function exportBackup(): Promise<BackupData> {
+  const db = await getDB();
+  return {
+    app: 'school-property-inventory',
+    version: BACKUP_VERSION,
+    exportedAt: nowISO(),
+    assets: (await db.getAll('assets')) as Asset[],
+    inventoryYears: (await db.getAll('inventoryYears')) as InventoryYear[],
+    inventoryRecords: (await db.getAll('inventoryRecords')) as InventoryRecord[],
+    unknownAssets: (await db.getAll('unknownAssets')) as UnknownAsset[],
+  };
+}
+
+export function validateBackup(data: unknown): BackupData {
+  if (!data || typeof data !== 'object') throw new Error('備份檔案格式不正確。');
+  const d = data as Partial<BackupData>;
+  if (d.app !== 'school-property-inventory') throw new Error('這不是本系統的備份檔案。');
+  if (d.version !== BACKUP_VERSION) {
+    throw new Error(`備份版本不支援（檔案版本 ${String(d.version)}，系統支援版本 ${BACKUP_VERSION}）。`);
+  }
+  for (const key of ['assets', 'inventoryYears', 'inventoryRecords', 'unknownAssets'] as const) {
+    if (!Array.isArray(d[key])) throw new Error(`備份檔案缺少 ${key} 資料。`);
+  }
+  const locations = new Set(['A', 'B', 'C', 'D', 'E', 'F', null]);
+  const assetIds = new Set<string>();
+  const assetNumbers = new Set<string>();
+  for (const a of d.assets!) {
+    if (!a.id || typeof a.assetNumber !== 'string' || a.assetNumber.length < 6 || typeof a.itemName !== 'string') {
+      throw new Error('備份中的財產資料不完整。');
+    }
+    if (assetIds.has(a.id) || assetNumbers.has(a.assetNumber)) throw new Error('備份中的財產編號重複。');
+    assetIds.add(a.id);
+    assetNumbers.add(a.assetNumber);
+  }
+  const yearIds = new Set<string>();
+  for (const y of d.inventoryYears!) {
+    if (!y.id || !y.yearName) throw new Error('備份中的年度資料不完整。');
+    yearIds.add(y.id);
+  }
+  const recordKeys = new Set<string>();
+  for (const r of d.inventoryRecords!) {
+    if (
+      !r.id || !yearIds.has(r.inventoryYearId) || !assetIds.has(r.assetId) ||
+      (r.status !== 'found' && r.status !== 'missing') || !locations.has(r.newLocation) ||
+      (r.status === 'found' && !r.newLocation) || typeof r.inventoriedAt !== 'string'
+    ) {
+      throw new Error('備份中的盤點紀錄不完整或參照不存在的年度/財產。');
+    }
+    const key = `${r.inventoryYearId}:${r.assetId}`;
+    if (recordKeys.has(key)) throw new Error('備份中同一年度同一財產有重複盤點紀錄。');
+    recordKeys.add(key);
+  }
+  const unknownKeys = new Set<string>();
+  for (const u of d.unknownAssets!) {
+    if (
+      !u.id || !yearIds.has(u.inventoryYearId) || !/^\d{6}$/.test(u.scannedSuffix ?? '') ||
+      typeof u.itemName !== 'string' || (u.status !== 'found' && u.status !== 'missing') ||
+      !locations.has(u.newLocation) || typeof u.inventoriedAt !== 'string'
+    ) {
+      throw new Error('備份中的不明財產資料不完整或參照不存在的年度。');
+    }
+    const key = `${u.inventoryYearId}:${u.scannedSuffix}`;
+    if (unknownKeys.has(key)) throw new Error('備份中同一年度同一後六碼有重複不明財產。');
+    unknownKeys.add(key);
+  }
+  return d as BackupData;
+}
+
+/** Replace all data with the backup in one transaction; a failure leaves existing data intact. */
+export async function restoreBackup(data: BackupData): Promise<void> {
+  const valid = validateBackup(data);
+  const db = await getDB();
+  const tx = db.transaction(
+    ['assets', 'inventoryYears', 'inventoryRecords', 'unknownAssets'],
+    'readwrite',
+  );
+  try {
+    await tx.objectStore('assets').clear();
+    await tx.objectStore('inventoryYears').clear();
+    await tx.objectStore('inventoryRecords').clear();
+    await tx.objectStore('unknownAssets').clear();
+    for (const a of valid.assets) await tx.objectStore('assets').put({ ...a, suffix: suffixOf(a.assetNumber) });
+    for (const y of valid.inventoryYears) await tx.objectStore('inventoryYears').put(y);
+    for (const r of valid.inventoryRecords) await tx.objectStore('inventoryRecords').put(r);
+    for (const u of valid.unknownAssets) await tx.objectStore('unknownAssets').put(u);
+    await tx.done;
+  } catch (err) {
+    tx.abort();
+    throw err;
+  }
+}
