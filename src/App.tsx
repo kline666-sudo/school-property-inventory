@@ -26,26 +26,95 @@ import {
 } from './services/excel';
 
 type Page = 'home' | 'inventory' | 'results' | 'unknown' | 'pending' | 'missing' | 'data' | 'years';
-const NAV: { id: Page; label: string }[] = [
-  { id: 'home', label: '系統首頁' },
-  { id: 'inventory', label: '財產盤點' },
-  { id: 'results', label: '盤點成果' },
-  { id: 'unknown', label: '不明財產' },
-  { id: 'pending', label: '尚未盤點' },
-  { id: 'missing', label: '未找到財產' },
-  { id: 'data', label: '資料管理' },
-  { id: 'years', label: '年度設定' },
+const NAV: { id: Page; label: string; short: string; icon: string }[] = [
+  { id: 'home', label: '系統首頁', short: '首頁', icon: '⌂' },
+  { id: 'inventory', label: '財產盤點', short: '盤點', icon: '✓' },
+  { id: 'results', label: '盤點成果', short: '成果', icon: '▦' },
+  { id: 'unknown', label: '不明財產', short: '不明', icon: '？' },
+  { id: 'pending', label: '尚未盤點', short: '尚未', icon: '◷' },
+  { id: 'missing', label: '未找到財產', short: '未找到', icon: '✕' },
+  { id: 'data', label: '資料管理', short: '資料', icon: '▤' },
+  { id: 'years', label: '年度設定', short: '年度', icon: '⚙' },
 ];
+const BOTTOM_NAV: Page[] = ['home', 'inventory', 'results', 'data', 'years'];
+const MORE_NAV: Page[] = ['unknown', 'pending', 'missing'];
 
-const btn = 'rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50';
-const btnGhost = 'rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
-const input = 'w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-blue-500 focus:outline-none';
-const card = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
+const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
+const btnGhost = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
+const input = 'min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none';
+const card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
+
+// A–F 大按鈕格：一鍵點選，適合單手操作
+function LocationPicker(props: {
+  label: string;
+  value: LocationCode | '';
+  onChange: (v: LocationCode) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div>
+      <span className="font-medium">{props.label}</span>
+      <div role="radiogroup" aria-label={props.label} className="mt-2 grid grid-cols-3 gap-2">
+        {LOCATIONS.map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={props.value === l}
+            disabled={props.disabled}
+            onClick={() => props.onChange(l)}
+            className={`h-14 rounded-xl border-2 text-2xl font-bold transition-colors disabled:opacity-40 ${
+              props.value === l
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-slate-300 bg-white text-slate-700 active:bg-slate-100'
+            }`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// 是否存在：兩個大按鈕切換
+function ExistsToggle(props: { value: boolean; onChange: (v: boolean) => void }) {
+  const base = 'h-14 flex-1 rounded-xl border-2 text-lg font-bold transition-colors';
+  return (
+    <div>
+      <span className="font-medium">財產是否存在</span>
+      <div role="radiogroup" aria-label="財產是否存在" className="mt-2 flex gap-2">
+        <button type="button" role="radio" aria-checked={props.value} onClick={() => props.onChange(true)}
+          className={`${base} ${props.value ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 bg-white text-slate-600 active:bg-slate-100'}`}>
+          ✓ 存在
+        </button>
+        <button type="button" role="radio" aria-checked={!props.value} onClick={() => props.onChange(false)}
+          className={`${base} ${!props.value ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-600 active:bg-slate-100'}`}>
+          ✕ 未找到
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   if (rows.length === 0) return <p className="py-4 text-slate-500">目前沒有資料。</p>;
   return (
-    <div className="overflow-x-auto">
+    <>
+      {/* 手機：卡片式，不需橫向捲動 */}
+      <ul className="space-y-3 md:hidden">
+        {rows.map((row, i) => (
+          <li key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            {row.map((c, j) => (
+              <div key={j} className="flex gap-2 py-0.5">
+                <span className="w-24 shrink-0 text-sm text-slate-500">{head[j]}</span>
+                <span className="min-w-0 break-words font-medium">{c}</span>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-slate-500">
@@ -63,8 +132,9 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -76,6 +146,7 @@ export default function App() {
   const [records, setRecords] = useState<InventoryRecord[]>([]);
   const [unknown, setUnknown] = useState<UnknownAsset[]>([]);
   const [notice, setNotice] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const year = years.find((y) => y.id === yearId);
   const lists = useMemo(() => buildYearLists(assets, records, unknown), [assets, records, unknown]);
@@ -115,15 +186,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <h1 className="text-lg font-bold">學校財產年度盤點管理系統</h1>
+    <div className="min-h-screen bg-slate-50 text-base text-slate-800">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 sm:gap-3">
+          <h1 className="text-base font-bold sm:text-lg">學校財產年度盤點管理系統</h1>
           <div className="ml-auto flex items-center gap-2">
-            <label htmlFor="year-select" className="text-sm text-slate-500">盤點年度</label>
+            <label htmlFor="year-select" className="hidden text-sm text-slate-500 sm:inline">盤點年度</label>
             <select
               id="year-select"
-              className="rounded-lg border border-slate-300 px-3 py-2"
+              aria-label="盤點年度"
+              className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-base"
               value={yearId}
               onChange={(e) => void switchYear(e.target.value)}
             >
@@ -134,12 +206,12 @@ export default function App() {
             </select>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 pb-3">
+        <nav aria-label="主選單" className="mx-auto hidden max-w-6xl flex-wrap gap-1 px-4 pb-3 md:flex">
           {NAV.map((n) => (
             <button
               key={n.id}
               onClick={() => setPage(n.id)}
-              className={`rounded-lg px-3 py-2 text-sm font-medium ${
+              className={`min-h-11 rounded-lg px-3 py-2 font-medium ${
                 page === n.id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -149,7 +221,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-3 py-4 pb-28 sm:px-4 sm:py-6 md:pb-6">
         {notice && (
           <div role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-800">
             {notice}
@@ -194,9 +266,50 @@ export default function App() {
             onSwitchYear={(id) => void switchYear(id)} />
         )}
       </main>
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-400">
+      <footer className="mx-auto hidden max-w-6xl px-4 pb-8 text-sm text-slate-400 md:block">
         資料保存在本裝置瀏覽器的 IndexedDB，請定期於「資料管理」備份 JSON。
       </footer>
+
+      {/* 手機底部固定導覽列 */}
+      {moreOpen && (
+        <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
+          <button aria-label="關閉更多選單" className="fixed inset-0 bg-black/30" onClick={() => setMoreOpen(false)} />
+          <div className="relative mx-3 mb-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            {MORE_NAV.map((id) => {
+              const n = NAV.find((x) => x.id === id)!;
+              return (
+                <button key={id}
+                  onClick={() => { setPage(id); setMoreOpen(false); }}
+                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-left text-lg font-medium ${page === id ? 'bg-blue-50 text-blue-700' : 'text-slate-700 active:bg-slate-100'}`}>
+                  <span aria-hidden className="text-xl">{n.icon}</span>{n.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <nav aria-label="手機導覽"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className="grid grid-cols-6">
+          {BOTTOM_NAV.map((id) => {
+            const n = NAV.find((x) => x.id === id)!;
+            const active = page === id;
+            return (
+              <button key={id} onClick={() => { setPage(id); setMoreOpen(false); }}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 ${active ? 'font-bold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
+                <span aria-hidden className="text-xl leading-none">{n.icon}</span>
+                <span className="text-xs leading-none">{n.short}</span>
+              </button>
+            );
+          })}
+          <button onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 ${MORE_NAV.includes(page) ? 'font-bold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
+            <span aria-hidden className="text-xl leading-none">≡</span>
+            <span className="text-xs leading-none">更多</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
@@ -252,8 +365,8 @@ function HomePage(props: {
           原始財產清冊目前共 {props.assetCount} 筆
           {props.year ? `；目前年度「${props.year.yearName}」進度如下。` : '；請先到「年度設定」建立盤點年度。'}
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button className={btn} onClick={() => props.onGo('inventory')}>開始財產盤點</button>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button className={`${btn} min-h-14 text-lg`} onClick={() => props.onGo('inventory')}>開始財產盤點</button>
           <button className={btnGhost} onClick={() => props.onGo('data')}>匯入財產清冊</button>
           <button className={btnGhost} onClick={() => props.onGo('years')}>年度設定</button>
         </div>
@@ -281,6 +394,15 @@ function HomePage(props: {
   );
 }
 
+// BarcodeDetector 型別（部分瀏覽器內建，TS lib 尚未涵蓋）
+interface DetectedBarcode { rawValue: string }
+interface BarcodeDetectorLike { detect: (source: CanvasImageSource) => Promise<DetectedBarcode[]> }
+type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+function barcodeDetectorCtor(): BarcodeDetectorCtor | null {
+  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+  return ctor && 'mediaDevices' in navigator ? ctor : null;
+}
+
 function InventoryPage(props: {
   year?: InventoryYear;
   lists: ReturnType<typeof buildYearLists>;
@@ -299,8 +421,58 @@ function InventoryPage(props: {
   const [uNote, setUNote] = useState('');
   const [uExisting, setUExisting] = useState<UnknownAsset | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanTimer = useRef<number | undefined>(undefined);
+  const [scanning, setScanning] = useState(false);
+  const [scanSupported] = useState(() => barcodeDetectorCtor() !== null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => () => stopScan(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const stopScan = () => {
+    window.clearInterval(scanTimer.current);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setScanning(false);
+  };
+
+  const startScan = async () => {
+    const Ctor = barcodeDetectorCtor();
+    if (!Ctor) { setError('此瀏覽器不支援相機掃碼，請手動輸入後六碼。'); return; }
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }, audio: false,
+      });
+      streamRef.current = stream;
+      setScanning(true);
+      // 等 video 元素掛載後再綁定串流
+      window.setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play().catch(() => undefined);
+        }
+      }, 50);
+      const detector = new Ctor({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code', 'itf', 'codabar'] });
+      scanTimer.current = window.setInterval(() => {
+        const video = videoRef.current;
+        if (!video || video.readyState < 2) return;
+        void detector.detect(video).then((codes) => {
+          const digits = codes[0]?.rawValue.replace(/\D/g, '') ?? '';
+          if (digits.length >= 6) {
+            const suffix6 = digits.slice(-6);
+            stopScan();
+            setSuffix(suffix6);
+            void search(suffix6);
+          }
+        }).catch(() => undefined);
+      }, 300);
+    } catch {
+      stopScan();
+      setError('無法開啟相機（權限被拒或無相機），請手動輸入後六碼。');
+    }
+  };
 
   if (!props.year) {
     return <section className={card}><p>請先到「年度設定」建立並選擇盤點年度。</p></section>;
@@ -315,12 +487,12 @@ function InventoryPage(props: {
     inputRef.current?.focus();
   };
 
-  const search = async () => {
+  const search = async (override?: string) => {
     setError('');
     // Reset per-item form state so a previous item's choices never carry over.
     setLocation(''); setExists(true);
     setUName(''); setULocation(''); setUExists(true); setUNote(''); setUExisting(undefined);
-    const v = validateSuffixInput(suffix);
+    const v = validateSuffixInput(override ?? suffix);
     if (!v.ok) { setError(v.message); return; }
     const found = await store.searchAssetsBySuffix(v.suffix);
     setSelected(null);
@@ -381,25 +553,48 @@ function InventoryPage(props: {
       <section className={card}>
         <div className="flex flex-wrap items-baseline gap-3">
           <h2 className="text-xl font-bold">財產盤點</h2>
-          <span className="text-sm text-slate-500">
+          <span className="text-slate-500">
             {year.yearName}｜已盤點 {s.found + s.missing} / {s.total}（完成率 {(s.completionRate * 100).toFixed(1)}%）
           </span>
         </div>
-        <label htmlFor="suffix-input" className="mt-4 block font-medium">請輸入財產編號後六碼</label>
+        <div className="mt-3 h-4 overflow-hidden rounded-full bg-slate-200" role="progressbar"
+          aria-valuenow={Math.round(s.completionRate * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="盤點完成率">
+          <div className="h-full rounded-full bg-green-500 transition-all"
+            style={{ width: `${Math.min(100, s.completionRate * 100)}%` }} />
+        </div>
+        <label htmlFor="suffix-input" className="mt-5 block text-lg font-medium">請輸入財產編號後六碼</label>
         <div className="mt-2 flex gap-2">
           <input
             id="suffix-input"
             ref={inputRef}
-            className="w-full rounded-lg border-2 border-slate-300 px-4 py-3 text-2xl tracking-widest focus:border-blue-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border-2 border-slate-300 px-4 py-4 text-center text-4xl font-bold tracking-[0.3em] focus:border-blue-500 focus:outline-none"
             inputMode="numeric"
+            autoComplete="off"
+            enterKeyHint="search"
             maxLength={6}
-            placeholder="例如 001234"
+            placeholder="001234"
             value={suffix}
-            onChange={(e) => setSuffix(e.target.value.replace(/[^\d]/g, ''))}
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
+              setSuffix(v);
+              if (v.length === 6) void search(v);
+            }}
             onKeyDown={(e) => { if (e.key === 'Enter') void search(); }}
           />
-          <button className={`${btn} shrink-0 px-6 text-lg`} onClick={() => void search()}>查詢</button>
+          <button className={`${btn} min-h-16 shrink-0 px-5 text-xl`} onClick={() => void search()}>查詢</button>
         </div>
+        {scanSupported && !scanning && (
+          <button className={`${btnGhost} mt-3 min-h-14 w-full text-lg`} onClick={() => void startScan()}>
+            📷 掃描條碼
+          </button>
+        )}
+        {scanning && (
+          <div className="mt-3">
+            <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-xl bg-black object-cover" />
+            <p className="mt-2 text-center text-slate-600">將財產標籤條碼對準鏡頭，掃到後自動查詢後六碼。</p>
+            <button className={`${btnGhost} mt-2 min-h-14 w-full text-lg`} onClick={stopScan}>取消掃描</button>
+          </div>
+        )}
         {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{error}</p>}
       </section>
 
@@ -409,7 +604,7 @@ function InventoryPage(props: {
           <ul className="mt-3 space-y-2">
             {matches.map((a) => (
               <li key={a.id}>
-                <button className={`${btnGhost} w-full text-left`} onClick={() => setSelected(a)}>
+                <button className={`${btnGhost} min-h-14 w-full justify-start text-left text-lg`} onClick={() => setSelected(a)}>
                   {a.assetNumber}｜{a.itemName}｜原存放位置：{a.originalLocation || '（未填）'}
                 </button>
               </li>
@@ -427,23 +622,15 @@ function InventoryPage(props: {
             <div><dt className="text-sm text-slate-500">使用期限</dt><dd>{selected.useUntil || '（未填）'}</dd></div>
             <div><dt className="text-sm text-slate-500">原存放位置</dt><dd>{selected.originalLocation || '（未填）'}</dd></div>
           </dl>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="new-location" className="font-medium">目前實際存放位置</label>
-              <select id="new-location" className={`${input} mt-1`} value={location}
-                onChange={(e) => setLocation(e.target.value as LocationCode | '')} disabled={!exists}>
-                <option value="">請選擇 A～F</option>
-                {LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </div>
-            <label className="flex items-center gap-2 self-end pb-2 text-lg">
-              <input type="checkbox" className="h-5 w-5" checked={exists}
-                onChange={(e) => setExists(e.target.checked)} />
-              財產是否存在
-            </label>
+          <div className="mt-5 space-y-5">
+            <ExistsToggle value={exists} onChange={setExists} />
+            {exists
+              ? <LocationPicker label="目前實際存放位置" value={location} onChange={setLocation} />
+              : <p className="text-slate-500">將記錄為「已盤點但未找到」，不需選擇位置。</p>}
           </div>
-          {!exists && <p className="mt-2 text-sm text-slate-500">未勾選表示未找到財產，將記錄為「已盤點但未找到」，不需選擇位置。</p>}
-          <button className={`${btn} mt-5 px-6 py-3 text-lg`} onClick={() => void save()}>儲存本次盤點</button>
+          <div className="sticky bottom-20 mt-6 md:bottom-4">
+            <button className={`${btn} min-h-16 w-full text-2xl shadow-lg`} onClick={() => void save()}>儲存本次盤點</button>
+          </div>
         </section>
       )}
 
@@ -466,27 +653,24 @@ function InventoryPage(props: {
               <label htmlFor="u-name" className="font-medium">內容物名稱（手動填寫）</label>
               <input id="u-name" className={`${input} mt-1`} value={uName} onChange={(e) => setUName(e.target.value)} />
             </div>
-            <div>
-              <label htmlFor="u-location" className="font-medium">目前存放位置</label>
-              <select id="u-location" className={`${input} mt-1`} value={uLocation}
-                onChange={(e) => setULocation(e.target.value as LocationCode | '')} disabled={!uExists}>
-                <option value="">請選擇 A～F</option>
-                {LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
+            <div className="sm:col-span-2">
+              <ExistsToggle value={uExists} onChange={setUExists} />
             </div>
-            <label className="flex items-center gap-2 self-end pb-2">
-              <input type="checkbox" className="h-5 w-5" checked={uExists}
-                onChange={(e) => setUExists(e.target.checked)} />
-              財產是否存在
-            </label>
+            {uExists && (
+              <div className="sm:col-span-2">
+                <LocationPicker label="目前存放位置" value={uLocation} onChange={setULocation} />
+              </div>
+            )}
             <div className="sm:col-span-2">
               <label htmlFor="u-note" className="font-medium">備註（選填）</label>
               <input id="u-note" className={`${input} mt-1`} value={uNote} onChange={(e) => setUNote(e.target.value)} />
             </div>
           </div>
-          <button className={`${btn} mt-5 px-6 py-3`} onClick={() => void saveUnknown()}>
+          <div className="sticky bottom-20 mt-6 md:bottom-4">
+            <button className={`${btn} min-h-16 w-full text-xl shadow-lg`} onClick={() => void saveUnknown()}>
             {uExisting ? '更新不明財產登記' : '儲存不明財產登記'}
-          </button>
+            </button>
+          </div>
         </section>
       )}
     </div>
@@ -501,7 +685,7 @@ function ResultsPage({ year, lists }: { year?: InventoryYear; lists: ReturnType<
       <section className={card}>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-bold">盤點成果（{year.yearName}）</h2>
-          <button className={`${btn} ml-auto`}
+          <button className={`${btn} w-full sm:ml-auto sm:w-auto`}
             onClick={() => downloadWorkbook(buildYearWorkbook(year.yearName, lists), `${year.yearName}_學校財產盤點清冊.xlsx`)}>
             匯出完整 Excel（10 張工作表）
           </button>
@@ -512,7 +696,7 @@ function ResultsPage({ year, lists }: { year?: InventoryYear; lists: ReturnType<
         <div className="mb-4 flex flex-wrap gap-1">
           {LOCATIONS.map((l) => (
             <button key={l} onClick={() => setTab(l)}
-              className={`rounded-lg px-4 py-2 font-medium ${tab === l ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              className={`min-h-11 rounded-lg px-4 py-2 font-medium ${tab === l ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
               {l} 區清冊（{lists.byLocation[l].length}）
             </button>
           ))}
@@ -555,7 +739,7 @@ function UnknownPage(props: {
                   <td className="px-3 py-2">{u.note}</td>
                   <td className="px-3 py-2">{u.inventoriedAt.slice(0, 10)}</td>
                   <td className="px-3 py-2">
-                    <button className="text-red-600 hover:underline"
+                    <button className="min-h-11 px-3 font-medium text-red-600 hover:underline"
                       onClick={async () => {
                         if (window.confirm(`確定刪除不明財產 ${u.scannedSuffix}？`)) {
                           await store.deleteUnknown(u.id);

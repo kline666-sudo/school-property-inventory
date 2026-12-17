@@ -1,2 +1,23 @@
 @import "tailwindcss";
-body { font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* 輸入欄字體至少 16px，避免 iOS Safari 聚焦時自動縮放 */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+button {
+  touch-action: manipulation;
+}
