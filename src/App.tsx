@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LOCATIONS,
+  LOCATION_LABELS,
   type Asset,
   type ImportError,
   type InventoryRecord,
@@ -63,13 +64,14 @@ function LocationPicker(props: {
             aria-checked={props.value === l}
             disabled={props.disabled}
             onClick={() => props.onChange(l)}
-            className={`h-14 rounded-xl border-2 text-2xl font-bold transition-colors disabled:opacity-40 ${
+            className={`min-h-16 rounded-xl border-2 px-1 py-2 font-bold transition-colors disabled:opacity-40 ${
               props.value === l
                 ? 'border-blue-600 bg-blue-600 text-white'
                 : 'border-slate-300 bg-white text-slate-700 active:bg-slate-100'
             }`}
           >
-            {l}
+            <span className="block text-2xl leading-none">{l}</span>
+            <span className="mt-1 block text-xs font-medium leading-tight">{LOCATION_LABELS[l]}</span>
           </button>
         ))}
       </div>
@@ -323,7 +325,7 @@ function StatsGrid({ lists }: { lists: ReturnType<typeof buildYearLists> }) {
     ['尚未盤點', String(s.notInventoried)],
     ['不明財產', String(s.unknown)],
     ['盤點完成率', s.total === 0 ? '—' : `${(s.completionRate * 100).toFixed(1)}%`],
-    ...LOCATIONS.map((l) => [`${l} 區`, String(s.byLocation[l])] as [string, string]),
+    ...LOCATIONS.map((l) => [`${l}（${LOCATION_LABELS[l]}）`, String(s.byLocation[l])] as [string, string]),
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -697,7 +699,7 @@ function ResultsPage({ year, lists }: { year?: InventoryYear; lists: ReturnType<
           {LOCATIONS.map((l) => (
             <button key={l} onClick={() => setTab(l)}
               className={`min-h-11 rounded-lg px-4 py-2 font-medium ${tab === l ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-              {l} 區清冊（{lists.byLocation[l].length}）
+              {l}（{LOCATION_LABELS[l]}）清冊（{lists.byLocation[l].length}）
             </button>
           ))}
         </div>

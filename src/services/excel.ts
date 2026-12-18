@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { LOCATIONS, type Asset, type ImportRow, type LocationCode } from '../types';
+import { LOCATIONS, LOCATION_LABELS, type Asset, type ImportRow, type LocationCode } from '../types';
 import type { YearLists } from './core';
 
 export interface ParsedSheet {
@@ -264,7 +264,7 @@ export function buildYearWorkbook(yearName: string, lists: YearLists): XLSX.Work
     ['已盤點但未找到', s.missing],
     ['尚未盤點', s.notInventoried],
     ['不明財產', s.unknown],
-    ...LOCATIONS.map((l) => [`${l} 區數量`, s.byLocation[l]] as (string | number)[]),
+    ...LOCATIONS.map((l) => [`${l}（${LOCATION_LABELS[l]}）數量`, s.byLocation[l]] as (string | number)[]),
     ['盤點完成率', s.total === 0 ? '—' : `${(s.completionRate * 100).toFixed(1)}%`],
   ];
   XLSX.utils.book_append_sheet(wb, sheetFromAOA(statsAOA), '盤點統計');

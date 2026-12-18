@@ -1,5 +1,13 @@
 export type LocationCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export const LOCATIONS: LocationCode[] = ['A', 'B', 'C', 'D', 'E', 'F'];
+export const LOCATION_LABELS: Record<LocationCode, string> = {
+  A: '三樓辦公區',
+  B: '機櫃',
+  C: '庫存電腦區',
+  D: '電腦教室教學區',
+  E: '一樓辦公區或公共區',
+  F: '其他教室',
+};
 export type RecordStatus = 'found' | 'missing';
 
 export interface Asset {
