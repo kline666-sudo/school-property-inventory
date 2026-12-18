@@ -26,7 +26,7 @@ import {
   type ParsedSheet,
 } from './services/excel';
 
-type Page = 'home' | 'inventory' | 'results' | 'unknown' | 'pending' | 'missing' | 'data' | 'years';
+type Page = 'home' | 'inventory' | 'results' | 'unknown' | 'pending' | 'missing' | 'database' | 'data' | 'years';
 const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'home', label: '系統首頁', short: '首頁', icon: '⌂' },
   { id: 'inventory', label: '財產盤點', short: '盤點', icon: '✓' },
@@ -34,11 +34,12 @@ const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'unknown', label: '不明財產', short: '不明', icon: '？' },
   { id: 'pending', label: '尚未盤點', short: '尚未', icon: '◷' },
   { id: 'missing', label: '未找到財產', short: '未找到', icon: '✕' },
+  { id: 'database', label: '年度資料庫', short: '資料庫', icon: '⛁' },
   { id: 'data', label: '資料管理', short: '資料', icon: '▤' },
   { id: 'years', label: '年度設定', short: '年度', icon: '⚙' },
 ];
 const BOTTOM_NAV: Page[] = ['home', 'inventory', 'results', 'data', 'years'];
-const MORE_NAV: Page[] = ['unknown', 'pending', 'missing'];
+const MORE_NAV: Page[] = ['unknown', 'pending', 'missing', 'database'];
 
 const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
 const btnGhost = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
@@ -237,6 +238,7 @@ export default function App() {
           <InventoryPage key={yearId} year={year} lists={lists} onSaved={async (m) => { flash(m); await refresh(yearId); }} />
         )}
         {page === 'results' && <ResultsPage year={year} lists={lists} />}
+        {page === 'database' && <DatabasePage years={years} assets={assets} currentYearId={yearId} />}
         {page === 'unknown' && (
           <UnknownPage year={year} unknown={unknown} onChanged={async (m) => { flash(m); await refresh(yearId); }} />
         )}
@@ -675,6 +677,83 @@ function InventoryPage(props: {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+
+function DatabasePage({ years, assets, currentYearId }: { years: InventoryYear[]; assets: Asset[]; currentYearId: string }) {
+  const [data, setData] = useState<Record<string, { records: InventoryRecord[]; unknown: UnknownAsset[] }>>({});
+  const [openId, setOpenId] = useState<string>('');
+  useEffect(() => {
+    void (async () => {
+      const out: Record<string, { records: InventoryRecord[]; unknown: UnknownAsset[] }> = {};
+      for (const y of years) {
+        const [records, unknown] = await Promise.all([store.listRecords(y.id), store.listUnknown(y.id)]);
+        out[y.id] = { records, unknown };
+      }
+      setData(out);
+    })();
+  }, [years]);
+  return (
+    <div className="space-y-5">
+      <section className={card}>
+        <h2 className="text-xl font-bold">年度資料庫（後台）</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          每建立一個新年度，系統會自動生成該年度專屬的資料庫，最終盤點結果都保存在裡面，與其他年度互不干擾。資料存在本裝置瀏覽器，請定期下載各年度備份。
+        </p>
+      </section>
+      {years.length === 0 && <section className={card}><p className="text-slate-500">尚未建立年度。到「年度設定」建立新年度後，這裡會自動出現該年度資料庫。</p></section>}
+      {years.map((y) => {
+        const d = data[y.id] ?? { records: [], unknown: [] };
+        const found = d.records.filter((r) => r.status === 'found').length;
+        const missing = d.records.filter((r) => r.status === 'missing').length;
+        const lists = buildYearLists(assets, d.records, d.unknown);
+        const recByAsset = new Map(d.records.map((r) => [r.assetId, r]));
+        return (
+          <section key={y.id} className={card}>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-bold">{y.yearName} 資料庫</h3>
+              {y.id === currentYearId && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">目前年度</span>}
+              <span className="text-sm text-slate-500">建立於 {y.createdAt.slice(0, 10)}</span>
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              清冊 {assets.length} 筆｜已盤點 {d.records.length} 筆（存在 {found}、未找到 {missing}）｜尚未盤點 {assets.length - d.records.length} 筆｜不明財產 {d.unknown.length} 筆
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className={btnGhost} onClick={() => setOpenId(openId === y.id ? '' : y.id)}>
+                {openId === y.id ? '收起最終盤點結果' : '查看最終盤點結果'}
+              </button>
+              <button className={btnGhost} onClick={() => downloadWorkbook(buildYearWorkbook(y.yearName, lists), `${y.yearName}_學校財產盤點清冊.xlsx`)}>
+                匯出該年度 Excel
+              </button>
+              <button className={btnGhost} onClick={() => downloadText(JSON.stringify({ year: y, assets, records: d.records, unknownAssets: d.unknown, exportedAt: new Date().toISOString() }, null, 2), `${y.yearName}_年度資料庫備份.json`)}>
+                下載該年度 JSON 備份
+              </button>
+            </div>
+            {openId === y.id && (
+              <div className="mt-4">
+                <Table head={['財產編號', '內容物名稱', '盤點結果', '新存放位置', '盤點時間']}
+                  rows={assets.map((a) => {
+                    const r = recByAsset.get(a.id);
+                    return [a.assetNumber, a.itemName,
+                      r ? (r.status === 'found' ? '存在' : '未找到') : '尚未盤點',
+                      r?.newLocation ? `${r.newLocation}（${LOCATION_LABELS[r.newLocation]}）` : '',
+                      r ? r.updatedAt.slice(0, 16).replace('T', ' ') : ''];
+                  })} />
+                {d.unknown.length > 0 && (
+                  <>
+                    <h4 className="mb-2 mt-4 font-bold">不明財產（{d.unknown.length} 筆）</h4>
+                    <Table head={['後七碼', '內容物名稱', '狀態', '新存放位置']}
+                      rows={d.unknown.map((u) => [u.scannedSuffix, u.itemName, u.status === 'found' ? '存在' : '未找到',
+                        u.newLocation ? `${u.newLocation}（${LOCATION_LABELS[u.newLocation]}）` : ''])} />
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
