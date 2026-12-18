@@ -818,7 +818,7 @@ function DataPage(props: {
       <section className={card}>
         <h2 className="text-xl font-bold">匯入原始財產清冊</h2>
         <p className="mt-2 text-sm text-slate-600">
-          支援 Excel .xlsx 與 CSV。欄位：財產編號、內容物名稱、使用期限、原存放位置。財產編號以文字處理，保留前導零；重複編號不會重複匯入。
+          支援學校財產盤點清冊 .xls（自動偵測標題列與欄位）、Excel .xlsx 與 CSV。財產編號以文字處理，保留前導零；重複編號不會重複匯入。
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => downloadWorkbook(buildTemplateWorkbook(), '財產清冊匯入範本.xlsx')}>
@@ -826,7 +826,7 @@ function DataPage(props: {
           </button>
           <label className={`${btn} cursor-pointer`}>
             選擇匯入檔案
-            <input type="file" accept=".xlsx,.csv" className="hidden"
+            <input type="file" accept=".xlsx,.xls,.csv" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
           </label>
         </div>
@@ -835,6 +835,11 @@ function DataPage(props: {
         {parsed && mapping && (
           <div className="mt-5 space-y-4">
             <h3 className="font-bold">欄位對應確認</h3>
+            {parsed.detectedFormat && (
+              <p className="rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-800">
+                已自動偵測為「{parsed.detectedFormat}」格式（工作表：{parsed.sheetName}），欄位已自動對應，預覽為正規化後資料，確認無誤即可匯入。
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[]).map((field) => (
                 <div key={field}>

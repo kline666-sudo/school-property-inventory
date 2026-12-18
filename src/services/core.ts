@@ -9,8 +9,10 @@ import {
   type UnknownAsset,
 } from '../types';
 
-/** Last six characters of an asset number, kept as text so leading zeros survive. */
+/** Last six digits of an asset number, kept as text so leading zeros survive. */
 export function suffixOf(assetNumber: string): string {
+  const digits = String(assetNumber).replace(/\D/g, '');
+  if (digits) return digits.slice(-6).padStart(6, '0');
   const n = String(assetNumber).trim();
   return n.length <= 6 ? n.padStart(6, '0') : n.slice(-6);
 }

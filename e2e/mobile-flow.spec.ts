@@ -32,7 +32,7 @@ test('手機主流程：底部導覽 → 建立年度 → 匯入 → 盤點儲�
     '001234567890,投影機,120/12/31,資訊教室',
     '111000001234,平板電腦,118/12/31,圖書館',
   ].join('\n');
-  await page.locator('input[type="file"][accept=".xlsx,.csv"]').setInputFiles({
+  await page.locator('input[type="file"][accept=".xlsx,.xls,.csv"]').setInputFiles({
     name: 'assets.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(csv, 'utf-8'),

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# PWA PNG icons are generated at build time by scripts/generate-icons.mjs
+public/icons/*.png
 test-results/
 playwright-report/
 .DS_Store

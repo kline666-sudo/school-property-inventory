@@ -77,3 +77,62 @@ describe('Excel 匯出', () => {
     expect(stats).toContainEqual(['盤點完成率', '50.0%']);
   });
 });
+
+describe('學校財產盤點清冊 .xls 格式（合成假資料）', () => {
+  // Fictional data reproducing the register layout: title rows, header row,
+  // sub-header row, in-cell newlines, ROC dates. No real register data.
+  const buildSchoolXls = () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['範例國民小學'],
+      ['財產盤點清冊'],
+      ['填單日期：115/01/01'],
+      ['財產編號', '舊登錄號', '財產名稱', '形式\n品名', '單位', '數量', '總價', '購置日期',
+        '使用年限', '已使用年限', '存放地點', '保管人員', '備註', '檢查情形', '入帳日期',
+        '領用單位', '原始金額', '預留殘值', '累計折舊'],
+      ['', '', '', '', '', '', '', '領用日期', '', '', '', '', '', '', '', '', '', '', ''],
+      ['3140401-09\r\n\r\n3000054', '3000054-', '防火牆', '硬體式X100\r\n防火牆', '台', '1', '50000',
+        '0921114 1081220', '5', '23年1月', '電腦教室一', 'aa77\r\n王小明', '機櫃上層', '', '', '', '', '', ''],
+      ['3140101-03\r\n0001234', '0001234-', '投影機', '投影機', '台', '1', '30000',
+        '1100305', '8', '5年', '自然教室', 'bb01\r\n陳小華', '', '', '', '', '', '', ''],
+      [],
+      ['', '', '無編號物品', '', '台', '1', '100', '', '', '', '倉庫', '', '', '', '', '', '', '', ''],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['空白範本']]), 'Sheet2');
+    return XLSX.write(wb, { type: 'array', bookType: 'biff8' }) as ArrayBuffer;
+  };
+
+  it('偵測 .xls、定位表頭、跳過標題與子表頭列', () => {
+    const parsed = parseSpreadsheet(buildSchoolXls());
+    expect(parsed.detectedFormat).toBe('學校財產盤點清冊');
+    expect(parsed.headers).toEqual(['財產編號', '內容物名稱', '使用期限', '原存放位置']);
+    expect(parsed.rows).toHaveLength(3); // 2 data rows + 1 missing-number row; blank row skipped
+  });
+
+  it('編號正規化、名稱合併、使用期限、存放地點與備註', () => {
+    const parsed = parseSpreadsheet(buildSchoolXls());
+    const rows = rowsToImport(parsed.rows, guessMapping(parsed.headers));
+    expect(rows[0].assetNumber).toBe('3140401-09-3000054');
+    expect(suffixOf(rows[0].assetNumber)).toBe('000054');
+    expect(rows[0].itemName).toBe('防火牆（硬體式X100）');
+    expect(rows[0].useUntil).toBe('購置 092/11/14・年限 5 年・約 097/11/14 到期');
+    expect(rows[0].originalLocation).toBe('電腦教室一（備註：機櫃上層）');
+    expect(rows[1].assetNumber).toBe('3140101-03-0001234');
+    expect(suffixOf(rows[1].assetNumber)).toBe('001234');
+    expect(rows[1].itemName).toBe('投影機'); // duplicated form name dropped
+    expect(rows[1].useUntil).toBe('購置 110/03/05・年限 8 年・約 118/03/05 到期');
+    expect(rows[1].originalLocation).toBe('自然教室');
+  });
+
+  it('同格式 xlsx 亦可偵測；範本格式不受影響', () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['財產編號', '內容物名稱', '使用期限', '原存放位置'],
+      ['001234567890', '投影機', '120/12/31', '資訊教室'],
+    ]), '清冊');
+    const parsed = parseSpreadsheet(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+    expect(parsed.detectedFormat).toBeUndefined();
+    expect(rowsToImport(parsed.rows, guessMapping(parsed.headers))[0].assetNumber).toBe('001234567890');
+  });
+});
