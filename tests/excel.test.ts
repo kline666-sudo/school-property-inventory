@@ -114,12 +114,12 @@ describe('學校財產盤點清冊 .xls 格式（合成假資料）', () => {
     const parsed = parseSpreadsheet(buildSchoolXls());
     const rows = rowsToImport(parsed.rows, guessMapping(parsed.headers));
     expect(rows[0].assetNumber).toBe('3140401-09-3000054');
-    expect(suffixOf(rows[0].assetNumber)).toBe('000054');
+    expect(suffixOf(rows[0].assetNumber)).toBe('3000054');
     expect(rows[0].itemName).toBe('防火牆（硬體式X100）');
     expect(rows[0].useUntil).toBe('購置 092/11/14・年限 5 年・約 097/11/14 到期');
     expect(rows[0].originalLocation).toBe('電腦教室一（備註：機櫃上層）');
     expect(rows[1].assetNumber).toBe('3140101-03-0001234');
-    expect(suffixOf(rows[1].assetNumber)).toBe('001234');
+    expect(suffixOf(rows[1].assetNumber)).toBe('0001234');
     expect(rows[1].itemName).toBe('投影機'); // duplicated form name dropped
     expect(rows[1].useUntil).toBe('購置 110/03/05・年限 8 年・約 118/03/05 到期');
     expect(rows[1].originalLocation).toBe('自然教室');

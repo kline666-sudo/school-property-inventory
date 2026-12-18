@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setDatabaseName } from '../src/database/db';
+import { getDB, setDatabaseName } from '../src/database/db';
 import * as store from '../src/services/store';
 import { buildYearLists } from '../src/services/core';
 
@@ -47,7 +47,7 @@ describe('年度管理', () => {
     const { year: y1, assets } = await seed();
     const y2 = await store.createYear('116 學年度');
     await store.saveRecord({ inventoryYearId: y1.id, assetId: assets[0].id, status: 'found', newLocation: 'A' });
-    await store.saveUnknown({ inventoryYearId: y1.id, scannedSuffix: '999999', itemName: '不明物', newLocation: 'B', status: 'found', note: '' });
+    await store.saveUnknown({ inventoryYearId: y1.id, scannedSuffix: '9999999', itemName: '不明物', newLocation: 'B', status: 'found', note: '' });
     await store.saveRecord({ inventoryYearId: y2.id, assetId: assets[1].id, status: 'found', newLocation: 'C' });
     const result = await store.resetYear(y1.id);
     expect(result).toEqual({ records: 1, unknown: 1 });
@@ -96,19 +96,19 @@ describe('盤點儲存', () => {
     expect(lists.byLocation.A).toHaveLength(0);
   });
 
-  it('後六碼搜尋（含前導零與多筆）', async () => {
+  it('後七碼搜尋（含前導零與多筆）', async () => {
     await seed();
-    expect(await store.searchAssetsBySuffix('567890')).toHaveLength(2);
-    expect(await store.searchAssetsBySuffix('001234')).toHaveLength(1);
-    expect(await store.searchAssetsBySuffix('000000')).toHaveLength(0);
+    expect(await store.searchAssetsBySuffix('4567890')).toHaveLength(2);
+    expect(await store.searchAssetsBySuffix('0001234')).toHaveLength(1);
+    expect(await store.searchAssetsBySuffix('0000000')).toHaveLength(0);
   });
 });
 
 describe('不明財產', () => {
   it('成功登記、重複登記更新不新增、不影響原始統計', async () => {
     const { year, assets } = await seed();
-    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '999999', itemName: '舊椅子', newLocation: 'A', status: 'found', note: '' });
-    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '999999', itemName: '舊椅子（已確認）', newLocation: 'B', status: 'found', note: '備註' });
+    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '9999999', itemName: '舊椅子', newLocation: 'A', status: 'found', note: '' });
+    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '9999999', itemName: '舊椅子（已確認）', newLocation: 'B', status: 'found', note: '備註' });
     const unknown = await store.listUnknown(year.id);
     expect(unknown).toHaveLength(1);
     expect(unknown[0].itemName).toBe('舊椅子（已確認）');
@@ -125,7 +125,7 @@ describe('備份與還原', () => {
   it('備份包含全部資料，還原後一致', async () => {
     const { year, assets } = await seed();
     await store.saveRecord({ inventoryYearId: year.id, assetId: assets[0].id, status: 'found', newLocation: 'A' });
-    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '999999', itemName: '不明物', newLocation: 'B', status: 'found', note: '' });
+    await store.saveUnknown({ inventoryYearId: year.id, scannedSuffix: '9999999', itemName: '不明物', newLocation: 'B', status: 'found', note: '' });
     const backup = await store.exportBackup();
     expect(backup.version).toBe(1);
     expect(backup.assets).toHaveLength(3);
@@ -154,7 +154,7 @@ describe('審查修正', () => {
   it('不明財產品名必填', async () => {
     const { year } = await seed();
     await expect(store.saveUnknown({
-      inventoryYearId: year.id, scannedSuffix: '999999', itemName: '  ',
+      inventoryYearId: year.id, scannedSuffix: '9999999', itemName: '  ',
       newLocation: 'A', status: 'found', note: '',
     })).rejects.toThrow('內容物名稱');
   });
@@ -171,5 +171,57 @@ describe('審查修正', () => {
     orphan.inventoryRecords[0].assetId = 'no-such-asset';
     expect(() => store.validateBackup(orphan)).toThrow();
     expect(await store.listAssets()).toHaveLength(3);
+  });
+});
+
+describe('後七碼變更相容性', () => {
+  it('已匯入財產舊六碼 suffix：以七碼查得到且自動回寫，不需重新匯入', async () => {
+    const db = await getDB();
+    // Simulate an asset imported before the change: stored suffix is six digits.
+    await db.put('assets', {
+      id: 'legacy-1', assetNumber: '3140401-09-3001234', suffix: '001234',
+      itemName: '舊匯入設備', useUntil: '', originalLocation: '教室',
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    });
+    const found = await store.searchAssetsBySuffix('3001234');
+    expect(found).toHaveLength(1);
+    expect(found[0].itemName).toBe('舊匯入設備');
+    expect(found[0].suffix).toBe('3001234');
+    const stored = await db.get('assets', 'legacy-1');
+    expect(stored.suffix).toBe('3001234'); // migrated in place
+  });
+
+  it('舊六碼不明財產：七碼查詢對應得到，儲存升級為七碼且不新增', async () => {
+    const year = await store.createYear('115 學年度');
+    const db = await getDB();
+    await db.put('unknownAssets', {
+      id: 'legacy-u1', inventoryYearId: year.id, scannedSuffix: '001234',
+      itemName: '舊不明物', newLocation: 'A', status: 'found', note: '',
+      inventoriedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    });
+    const existing = await store.findUnknown(year.id, '3001234');
+    expect(existing?.id).toBe('legacy-u1');
+    await store.saveUnknown({
+      inventoryYearId: year.id, scannedSuffix: '3001234', itemName: '舊不明物（已確認）',
+      newLocation: 'B', status: 'found', note: '',
+    });
+    const unknown = await store.listUnknown(year.id);
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0].id).toBe('legacy-u1');
+    expect(unknown[0].scannedSuffix).toBe('3001234');
+    expect(unknown[0].newLocation).toBe('B');
+  });
+
+  it('舊備份六碼不明財產可通過驗證還原', async () => {
+    const { year } = await seed();
+    const backup = await store.exportBackup();
+    backup.unknownAssets = [{
+      id: 'legacy-u2', inventoryYearId: year.id, scannedSuffix: '001234',
+      itemName: '舊備份不明物', newLocation: 'A', status: 'found', note: '',
+      inventoriedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    }];
+    expect(() => store.validateBackup(backup)).not.toThrow();
+    await store.restoreBackup(backup);
+    expect(await store.listUnknown(year.id)).toHaveLength(1);
   });
 });

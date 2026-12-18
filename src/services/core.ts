@@ -9,12 +9,12 @@ import {
   type UnknownAsset,
 } from '../types';
 
-/** Last six digits of an asset number, kept as text so leading zeros survive. */
+/** Last seven digits of an asset number, kept as text so leading zeros survive. */
 export function suffixOf(assetNumber: string): string {
   const digits = String(assetNumber).replace(/\D/g, '');
-  if (digits) return digits.slice(-6).padStart(6, '0');
+  if (digits) return digits.slice(-7).padStart(7, '0');
   const n = String(assetNumber).trim();
-  return n.length <= 6 ? n.padStart(6, '0') : n.slice(-6);
+  return n.length <= 7 ? n.padStart(7, '0') : n.slice(-7);
 }
 
 export type SuffixValidation =
@@ -23,13 +23,15 @@ export type SuffixValidation =
 
 export function validateSuffixInput(input: string): SuffixValidation {
   const v = String(input ?? '').trim();
-  if (!v) return { ok: false, message: '請輸入財產編號後六碼。' };
-  if (!/^\d{6}$/.test(v)) return { ok: false, message: '請輸入六位數字（財產編號後六碼）。' };
+  if (!v) return { ok: false, message: '請輸入財產編號後七碼。' };
+  if (!/^\d{7}$/.test(v)) return { ok: false, message: '請輸入七位數字（財產編號後七碼）。' };
   return { ok: true, suffix: v };
 }
 
 export function searchBySuffix(assets: Asset[], suffix: string): Asset[] {
-  return assets.filter((a) => a.suffix === suffix);
+  // Compute from the full number so assets imported before the seven-digit
+  // change (stored suffix is six digits) are still found without re-import.
+  return assets.filter((a) => suffixOf(a.assetNumber) === suffix);
 }
 
 export function validateImportRows(
@@ -52,8 +54,8 @@ export function validateImportRows(
       errors.push({ rowIndex, assetNumber: '', message: '缺少財產編號' });
       return;
     }
-    if (row.assetNumber.length < 6) {
-      errors.push({ rowIndex, assetNumber: row.assetNumber, message: '財產編號至少需六碼' });
+    if (row.assetNumber.length < 7) {
+      errors.push({ rowIndex, assetNumber: row.assetNumber, message: '財產編號至少需七碼' });
       return;
     }
     if (!row.itemName) {

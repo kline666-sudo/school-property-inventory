@@ -41,11 +41,11 @@ test('手機主流程：底部導覽 → 建立年度 → 匯入 → 盤點儲�
   await page.getByRole('button', { name: /確認匯入 2 筆/ }).tap();
   await expect(page.getByText(/匯入完成：新增 2 筆/)).toBeVisible();
 
-  // 盤點：輸入後六碼（滿 6 碼自動查詢）→ 點 A 區大按鈕 → 儲存
+  // 盤點：輸入後七碼（滿 7 碼自動查詢）→ 點 A 區大按鈕 → 儲存
   await bottomNav.getByRole('button', { name: /盤點/ }).tap();
-  const suffixInput = page.getByLabel('請輸入財產編號後六碼');
+  const suffixInput = page.getByLabel('請輸入財產編號後七碼');
   await expect(suffixInput).toHaveAttribute('inputmode', 'numeric');
-  await suffixInput.fill('567890');
+  await suffixInput.fill('4567890');
   await expect(page.getByText('001234567890').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('投影機', { exact: true })).toBeVisible();
   await page.getByRole('radiogroup', { name: '目前實際存放位置' }).getByRole('radio', { name: 'A' }).tap();

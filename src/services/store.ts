@@ -51,9 +51,28 @@ export async function countYearRecords(yearId: string): Promise<{ records: numbe
 }
 
 // ---------- Assets ----------
+/**
+ * Assets imported before the seven-digit change store a six-digit suffix.
+ * Recompute suffix from the full asset number, return corrected copies, and
+ * write stale values back so existing imports keep working with no re-import
+ * and no data clearing. Only the derived suffix field is touched.
+ */
+async function normalizeAssetSuffixes(assets: Asset[]): Promise<Asset[]> {
+  const stale = assets.filter((a) => a.suffix !== suffixOf(a.assetNumber));
+  if (stale.length === 0) return assets;
+  const corrected = assets.map((a) => ({ ...a, suffix: suffixOf(a.assetNumber) }));
+  const db = await getDB();
+  const tx = db.transaction('assets', 'readwrite');
+  for (const a of corrected) {
+    if (stale.some((s) => s.id === a.id)) await tx.store.put(a);
+  }
+  await tx.done;
+  return corrected;
+}
+
 export async function listAssets(): Promise<Asset[]> {
   const db = await getDB();
-  const assets = (await db.getAll('assets')) as Asset[];
+  const assets = await normalizeAssetSuffixes((await db.getAll('assets')) as Asset[]);
   return assets.sort((a, b) => a.assetNumber.localeCompare(b.assetNumber));
 }
 
@@ -79,8 +98,10 @@ export async function importAssets(rows: ImportRow[]): Promise<number> {
 }
 
 export async function searchAssetsBySuffix(suffix: string): Promise<Asset[]> {
-  const db = await getDB();
-  return (await db.getAllFromIndex('assets', 'by-suffix', suffix)) as Asset[];
+  // Match on the suffix computed from the full number (not only the stored
+  // index value) so pre-change six-digit suffixes are found by seven digits.
+  const assets = await listAssets();
+  return assets.filter((a) => suffixOf(a.assetNumber) === suffix);
 }
 
 // ---------- Inventory records ----------
@@ -126,9 +147,21 @@ export async function listUnknown(yearId: string): Promise<UnknownAsset[]> {
 
 export async function findUnknown(yearId: string, suffix: string): Promise<UnknownAsset | undefined> {
   const db = await getDB();
-  return (await db.getFromIndex('unknownAssets', 'by-year-suffix', [yearId, suffix])) as
+  const exact = (await db.getFromIndex('unknownAssets', 'by-year-suffix', [yearId, suffix])) as
     | UnknownAsset
     | undefined;
+  if (exact) return exact;
+  // Legacy compatibility: unknown assets registered before the change hold a
+  // six-digit scannedSuffix. Match it by the last six digits of the new
+  // seven-digit input; saving then upgrades that record to seven digits
+  // (same id, see saveUnknown) instead of creating a duplicate.
+  if (/^\d{7}$/.test(suffix)) {
+    return (await db.getFromIndex('unknownAssets', 'by-year-suffix', [
+      yearId,
+      suffix.slice(-6),
+    ])) as UnknownAsset | undefined;
+  }
+  return undefined;
 }
 
 export async function saveUnknown(input: {
@@ -194,7 +227,7 @@ export function validateBackup(data: unknown): BackupData {
   const assetIds = new Set<string>();
   const assetNumbers = new Set<string>();
   for (const a of d.assets!) {
-    if (!a.id || typeof a.assetNumber !== 'string' || a.assetNumber.length < 6 || typeof a.itemName !== 'string') {
+    if (!a.id || typeof a.assetNumber !== 'string' || a.assetNumber.length < 7 || typeof a.itemName !== 'string') {
       throw new Error('備份中的財產資料不完整。');
     }
     if (assetIds.has(a.id) || assetNumbers.has(a.assetNumber)) throw new Error('備份中的財產編號重複。');
@@ -222,14 +255,15 @@ export function validateBackup(data: unknown): BackupData {
   const unknownKeys = new Set<string>();
   for (const u of d.unknownAssets!) {
     if (
-      !u.id || !yearIds.has(u.inventoryYearId) || !/^\d{6}$/.test(u.scannedSuffix ?? '') ||
+      // Accept legacy six-digit scannedSuffix from older backups as well as seven.
+      !u.id || !yearIds.has(u.inventoryYearId) || !/^\d{6,7}$/.test(u.scannedSuffix ?? '') ||
       typeof u.itemName !== 'string' || (u.status !== 'found' && u.status !== 'missing') ||
       !locations.has(u.newLocation) || typeof u.inventoriedAt !== 'string'
     ) {
       throw new Error('備份中的不明財產資料不完整或參照不存在的年度。');
     }
     const key = `${u.inventoryYearId}:${u.scannedSuffix}`;
-    if (unknownKeys.has(key)) throw new Error('備份中同一年度同一後六碼有重複不明財產。');
+    if (unknownKeys.has(key)) throw new Error('備份中同一年度同一後七碼有重複不明財產。');
     unknownKeys.add(key);
   }
   return d as BackupData;

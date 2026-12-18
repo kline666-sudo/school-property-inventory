@@ -278,7 +278,7 @@ export function buildYearWorkbook(yearName: string, lists: YearLists): XLSX.Work
   XLSX.utils.book_append_sheet(
     wb,
     sheetFromAOA([
-      ['輸入編號後六碼', '內容物名稱', '目前存放位置', '是否存在', '備註', '登記日期'],
+      ['輸入編號後七碼', '內容物名稱', '目前存放位置', '是否存在', '備註', '登記日期'],
       ...lists.unknown.map((u) => [
         u.scannedSuffix,
         u.itemName,

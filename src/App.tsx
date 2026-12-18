@@ -439,7 +439,7 @@ function InventoryPage(props: {
 
   const startScan = async () => {
     const Ctor = barcodeDetectorCtor();
-    if (!Ctor) { setError('此瀏覽器不支援相機掃碼，請手動輸入後六碼。'); return; }
+    if (!Ctor) { setError('此瀏覽器不支援相機掃碼，請手動輸入後七碼。'); return; }
     setError('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -460,17 +460,17 @@ function InventoryPage(props: {
         if (!video || video.readyState < 2) return;
         void detector.detect(video).then((codes) => {
           const digits = codes[0]?.rawValue.replace(/\D/g, '') ?? '';
-          if (digits.length >= 6) {
-            const suffix6 = digits.slice(-6);
+          if (digits.length >= 7) {
+            const suffix7 = digits.slice(-7);
             stopScan();
-            setSuffix(suffix6);
-            void search(suffix6);
+            setSuffix(suffix7);
+            void search(suffix7);
           }
         }).catch(() => undefined);
       }, 300);
     } catch {
       stopScan();
-      setError('無法開啟相機（權限被拒或無相機），請手動輸入後六碼。');
+      setError('無法開啟相機（權限被拒或無相機），請手動輸入後七碼。');
     }
   };
 
@@ -541,7 +541,7 @@ function InventoryPage(props: {
         status: uExists ? 'found' : 'missing',
         note: uNote,
       });
-      await props.onSaved(`已登記不明財產：後六碼 ${notFoundSuffix}`);
+      await props.onSaved(`已登記不明財產：後七碼 ${notFoundSuffix}`);
       resetForm();
     } catch (e) {
       setError(e instanceof Error ? e.message : '儲存失敗');
@@ -562,7 +562,7 @@ function InventoryPage(props: {
           <div className="h-full rounded-full bg-green-500 transition-all"
             style={{ width: `${Math.min(100, s.completionRate * 100)}%` }} />
         </div>
-        <label htmlFor="suffix-input" className="mt-5 block text-lg font-medium">請輸入財產編號後六碼</label>
+        <label htmlFor="suffix-input" className="mt-5 block text-lg font-medium">請輸入財產編號後七碼</label>
         <div className="mt-2 flex gap-2">
           <input
             id="suffix-input"
@@ -571,13 +571,13 @@ function InventoryPage(props: {
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="search"
-            maxLength={6}
-            placeholder="001234"
+            maxLength={7}
+            placeholder="3001234"
             value={suffix}
             onChange={(e) => {
-              const v = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
+              const v = e.target.value.replace(/[^\d]/g, '').slice(0, 7);
               setSuffix(v);
-              if (v.length === 6) void search(v);
+              if (v.length === 7) void search(v);
             }}
             onKeyDown={(e) => { if (e.key === 'Enter') void search(); }}
           />
@@ -591,7 +591,7 @@ function InventoryPage(props: {
         {scanning && (
           <div className="mt-3">
             <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-xl bg-black object-cover" />
-            <p className="mt-2 text-center text-slate-600">將財產標籤條碼對準鏡頭，掃到後自動查詢後六碼。</p>
+            <p className="mt-2 text-center text-slate-600">將財產標籤條碼對準鏡頭，掃到後自動查詢後七碼。</p>
             <button className={`${btnGhost} mt-2 min-h-14 w-full text-lg`} onClick={stopScan}>取消掃描</button>
           </div>
         )}
@@ -600,7 +600,7 @@ function InventoryPage(props: {
 
       {matches !== null && matches.length > 1 && !selected && (
         <section className={card}>
-          <h3 className="font-bold">有多筆財產後六碼相同，請確認正確項目：</h3>
+          <h3 className="font-bold">有多筆財產後七碼相同，請確認正確項目：</h3>
           <ul className="mt-3 space-y-2">
             {matches.map((a) => (
               <li key={a.id}>
@@ -641,12 +641,12 @@ function InventoryPage(props: {
           </p>
           {uExisting && (
             <p className="mt-3 text-sm text-slate-600">
-              此後六碼（{notFoundSuffix}）本年度已登記過，儲存將更新原有紀錄，不會重複新增。
+              此後七碼（{notFoundSuffix}）本年度已登記過，儲存將更新原有紀錄，不會重複新增。
             </p>
           )}
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="font-medium">輸入編號後六碼</label>
+              <label className="font-medium">輸入編號後七碼</label>
               <input className={`${input} mt-1`} value={notFoundSuffix} readOnly />
             </div>
             <div>
@@ -726,7 +726,7 @@ function UnknownPage(props: {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead><tr className="border-b border-slate-200 text-slate-500">
-              {['後六碼', '內容物名稱', '目前存放位置', '是否存在', '備註', '登記日期', '操作'].map((h) => (
+              {['後七碼', '內容物名稱', '目前存放位置', '是否存在', '備註', '登記日期', '操作'].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>))}
             </tr></thead>
             <tbody>

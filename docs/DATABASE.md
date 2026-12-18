@@ -17,7 +17,7 @@
 |---|---|---|
 | `id` | string | 主鍵，UUID。 |
 | `assetNumber` | string | 完整財產編號，字串保存、保留前導零；全域唯一。 |
-| `suffix` | string | 後六碼，由 `assetNumber` 最後六碼衍生，匯入時計算存入。 |
+| `suffix` | string | 後七碼，由 `assetNumber` 最後七碼衍生，匯入時計算存入。 |
 | `itemName` | string | 品名。 |
 | `useUntil` | string | 使用期限，文字原樣保存，不解析日期；可為空字串。 |
 | `originalLocation` | string | 原存放地點（清冊原值，自由文字）；可為空字串。 |
@@ -27,7 +27,7 @@
 索引：
 
 - `by-assetNumber`：`assetNumber`，**unique**。
-- `by-suffix`：`suffix`，非 unique（多筆同後六碼為正常情境，盤點查詢的主要索引）。
+- `by-suffix`：`suffix`，非 unique（多筆同後七碼為正常情境，盤點查詢的主要索引）。
 
 ### 2.2 `inventoryYears` — 盤點年度
 
@@ -65,7 +65,7 @@
 |---|---|---|
 | `id` | string | 主鍵，UUID。 |
 | `inventoryYearId` | string | 所屬年度，參照 `inventoryYears.id`。 |
-| `scannedSuffix` | string | 現場掃描／輸入的後六碼，字串保存、保留前導零。 |
+| `scannedSuffix` | string | 現場掃描／輸入的後七碼，字串保存、保留前導零。 |
 | `itemName` | string | 品名（現場辨識填寫）。 |
 | `newLocation` | `'A' \| 'B' \| 'C' \| 'D' \| 'E' \| 'F'` | 新存放地點代碼。 |
 | `status` | `'found' \| 'missing'` | 狀態：存在／未找到。 |
@@ -75,7 +75,7 @@
 
 索引：
 
-- `by-year-suffix`：複合鍵 `[inventoryYearId, scannedSuffix]`，**unique**（不明財產以年度＋後六碼為唯一鍵）。
+- `by-year-suffix`：複合鍵 `[inventoryYearId, scannedSuffix]`，**unique**（不明財產以年度＋後七碼為唯一鍵）。
 - `by-year`：`inventoryYearId`，非 unique。
 
 ## 3. 唯一性與完整性原則
@@ -95,7 +95,7 @@
 
 | 情境 | 作法 |
 |---|---|
-| 後六碼查詢 | `assets` 以 `by-suffix` 索引查詢，回傳全部同後六碼財產。 |
+| 後七碼查詢 | `assets` 以 `by-suffix` 索引查詢，回傳全部同後七碼財產。 |
 | 判斷某財產該年度是否已盤點 | `inventoryRecords` 以 `by-year-asset` 複合鍵查詢。 |
 | 後台統計／清單 | 撈 `assets` 全部＋該年度 `inventoryRecords`（`by-year`）＋該年度 `unknownAssets`（`by-year`），於記憶體計算分組與恆等式。 |
 | 重置年度 | 以 `by-year` 索引刪除該年度 `inventoryRecords` 與 `unknownAssets`。 |
@@ -136,3 +136,9 @@
 - **原始與盤點分離**：清冊可由校方系統單向同步，盤點紀錄由裝置上傳，衝突面小。
 - 擴充時需新增：使用者身分與權限、刪除墓碑（tombstone）或刪除紀錄表、同步狀態欄位（例如 `syncedAt`、裝置識別）、衝突解決策略；並重新評估資料安全（真實清冊上雲的授權與保管責任）。
 - 在雲端功能正式核准前，不得先行加入任何網路傳送資料的程式碼。
+
+## 後七碼變更與舊資料相容（2026-12-18）
+
+- 財產查詢鍵由後六碼改為**後七碼**（登錄號完整七碼）。`suffix` 衍生改為 `assetNumber` 最後七位數字。
+- 已匯入財產若存有舊六碼 suffix：查詢與清單載入時即時以完整編號重算七碼比對，並自動回寫修正 suffix，不需重新匯入或清資料。
+- 不明財產舊紀錄的六碼 `scannedSuffix` 保留顯示；以七碼查詢時以末六碼對應到該紀錄，儲存時升級為七碼（同一筆更新，不新增）。舊備份的六碼不明財產亦可還原。

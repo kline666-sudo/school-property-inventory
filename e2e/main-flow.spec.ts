@@ -27,9 +27,9 @@ test('主流程：建立年度 → 匯入清冊 → 盤點 → 不明財產 → 
   await page.getByRole('button', { name: /確認匯入 2 筆/ }).click();
   await expect(page.getByText(/匯入完成：新增 2 筆/)).toBeVisible();
 
-  // 盤點：輸入後六碼查詢並儲存
+  // 盤點：輸入後七碼查詢並儲存
   await page.getByRole('button', { name: '財產盤點', exact: true }).click();
-  await page.getByLabel('請輸入財產編號後六碼').fill('567890');
+  await page.getByLabel('請輸入財產編號後七碼').fill('4567890');
   await page.getByRole('button', { name: '查詢' }).click();
   await expect(page.getByText('001234567890').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('投影機', { exact: true })).toBeVisible();
@@ -39,7 +39,7 @@ test('主流程：建立年度 → 匯入清冊 → 盤點 → 不明財產 → 
   await expect(page.getByText(/已儲存盤點/)).toBeVisible();
 
   // 不明財產
-  await page.getByLabel('請輸入財產編號後六碼').fill('999999');
+  await page.getByLabel('請輸入財產編號後七碼').fill('9999999');
   await page.getByRole('button', { name: '查詢' }).click();
   await expect(
     page.getByText('此財產編號不在目前個人保管清冊內，已列入不明財產登記。'),
