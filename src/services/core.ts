@@ -6,6 +6,7 @@ import {
   type InventoryRecord,
   type LocationCode,
   type Stats,
+  type Transfer,
   type UnknownAsset,
 } from '../types';
 
@@ -126,4 +127,92 @@ export function buildYearLists(
   notInventoried.sort(sortByNumber);
   missing.sort((a, b) => sortByNumber(a.asset, b.asset));
   return { byLocation, unknown, notInventoried, missing, stats };
+}
+
+// ---------- 財產異動（純函式） ----------
+
+/** Parse a YYYY-MM-DD date string into its numeric parts, or throw. */
+function parseDateParts(date: string): { year: number; month: number; day: number } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date ?? '').trim());
+  if (!m) throw new Error(`日期格式不正確（需 YYYY-MM-DD）：${date}`);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    throw new Error(`日期格式不正確（需 YYYY-MM-DD）：${date}`);
+  }
+  return { year, month, day };
+}
+
+/** Month key (YYYY-MM) of a YYYY-MM-DD date, for grouping transfers by month. */
+export function monthKeyOf(date: string): string {
+  const { year, month } = parseDateParts(date);
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+/**
+ * 學年度 of a YYYY-MM-DD date: August–December belong to 西元年 − 1911,
+ * January–July to 西元年 − 1912. E.g. 2026-09 and 2027-03 are both 115 學年.
+ */
+export function schoolYearOf(date: string): number {
+  const { year, month } = parseDateParts(date);
+  return month >= 8 ? year - 1911 : year - 1912;
+}
+
+/** Asset ids excluded from inventory by an out (轉出) or scrap (報廢) transfer. */
+export function excludedAssetIds(transfers: Transfer[]): Set<string> {
+  const ids = new Set<string>();
+  for (const t of transfers) {
+    if (t.type === 'out' || t.type === 'scrap') ids.add(t.assetId);
+  }
+  return ids;
+}
+
+/**
+ * 有效財產清單：排除已有轉出／報廢異動的財產。純推算，不修改 assets；
+ * 刪除該筆轉出／報廢異動後，財產自動恢復。move／in／new 不排除。
+ */
+export function effectiveAssets(assets: Asset[], transfers: Transfer[]): Asset[] {
+  const excluded = excludedAssetIds(transfers);
+  if (excluded.size === 0) return assets;
+  return assets.filter((a) => !excluded.has(a.id));
+}
+
+/**
+ * 由財產名稱（含形式品名）推測轉移大項目分類，供異動頁面下拉選單預選。
+ * 只回傳 TRANSFER_CATEGORIES 中的大項目；判斷不出時回傳空字串由使用者選。
+ */
+export function inferTransferCategory(itemName: string): string {
+  const name = String(itemName ?? '');
+  const upper = name.toUpperCase();
+  const brand = upper.includes('ACER') ? 'Acer'
+    : upper.includes('ASUS') || name.includes('華碩') ? 'ASUS'
+    : upper.includes('PHILIPS') ? 'PHILIPS'
+    : /(^|[^A-Z])HP([^A-Z]|$)/.test(upper) ? 'HP'
+    : name.includes('捷元') ? '捷元'
+    : '';
+  const hasHost = /主機|個人電腦|主機系統/.test(name);
+  const hasScreen = /螢幕|顯示器|觸控電視/.test(name);
+  if (hasHost && hasScreen) {
+    return brand === 'Acer' || brand === 'ASUS'
+      ? `個人電腦整組（主機＋螢幕）（${brand}）`
+      : '個人電腦整組（主機＋螢幕）（其他品牌）';
+  }
+  if (hasScreen) {
+    return brand === 'Acer' || brand === 'ASUS' || brand === 'PHILIPS'
+      ? `電腦螢幕（${brand}）`
+      : '電腦螢幕（其他品牌）';
+  }
+  if (hasHost) {
+    return brand ? `電腦主機（${brand}）` : '電腦主機（其他品牌）';
+  }
+  if (/伺服器/.test(name)) return '伺服器';
+  if (/交換器|集線器/.test(name)) return '網路交換器';
+  if (/無線.*基地台|基地台/.test(name)) return '無線網路基地台';
+  if (/防火牆/.test(name)) return '防火牆';
+  if (/區域網路|光纖/.test(name)) return '區域網路設備';
+  if (/投影機/.test(name)) return '投影機／顯示設備';
+  if (/印表機/.test(name)) return '印表機';
+  if (/冷氣|空調/.test(name)) return '冷氣空調';
+  return '';
 }

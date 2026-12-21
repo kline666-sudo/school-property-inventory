@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BLOCK_OPTIONS,
+  CLASSROOM_BLOCK,
+  CLASSROOM_CODE_OPTIONS,
   LOCATIONS,
   LOCATION_LABELS,
+  TRANSFER_CATEGORIES,
   type Asset,
   type ImportError,
   type InventoryRecord,
   type InventoryYear,
   type LocationCode,
+  type Transfer,
+  type TransferType,
   type UnknownAsset,
 } from './types';
-import { buildYearLists, validateImportRows, validateSuffixInput } from './services/core';
+import { buildYearLists, effectiveAssets, excludedAssetIds, inferTransferCategory, monthKeyOf, validateImportRows, validateSuffixInput } from './services/core';
 import * as store from './services/store';
 import {
   FIELD_LABELS,
@@ -26,10 +32,11 @@ import {
   type ParsedSheet,
 } from './services/excel';
 
-type Page = 'home' | 'inventory' | 'results' | 'unknown' | 'pending' | 'missing' | 'database' | 'data' | 'years';
+type Page = 'home' | 'inventory' | 'transfers' | 'results' | 'unknown' | 'pending' | 'missing' | 'database' | 'data' | 'years';
 const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'home', label: '系統首頁', short: '首頁', icon: '⌂' },
   { id: 'inventory', label: '財產盤點', short: '盤點', icon: '✓' },
+  { id: 'transfers', label: '財產異動', short: '異動', icon: '⇄' },
   { id: 'results', label: '盤點成果', short: '成果', icon: '▦' },
   { id: 'unknown', label: '不明財產', short: '不明', icon: '？' },
   { id: 'pending', label: '尚未盤點', short: '尚未', icon: '◷' },
@@ -39,7 +46,7 @@ const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'years', label: '年度設定', short: '年度', icon: '⚙' },
 ];
 const BOTTOM_NAV: Page[] = ['home', 'inventory', 'results', 'data', 'years'];
-const MORE_NAV: Page[] = ['unknown', 'pending', 'missing', 'database'];
+const MORE_NAV: Page[] = ['transfers', 'unknown', 'pending', 'missing', 'database'];
 
 const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
 const btnGhost = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
@@ -148,16 +155,23 @@ export default function App() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [records, setRecords] = useState<InventoryRecord[]>([]);
   const [unknown, setUnknown] = useState<UnknownAsset[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
 
   const year = years.find((y) => y.id === yearId);
-  const lists = useMemo(() => buildYearLists(assets, records, unknown), [assets, records, unknown]);
+  // 有效財產：轉出／報廢財產與其盤點紀錄不計入盤點清單與統計（恆等式成立）
+  const effective = useMemo(() => effectiveAssets(assets, transfers), [assets, transfers]);
+  const lists = useMemo(() => {
+    const excluded = excludedAssetIds(transfers);
+    return buildYearLists(effective, records.filter((r) => !excluded.has(r.assetId)), unknown);
+  }, [effective, records, unknown, transfers]);
 
   const refresh = useCallback(async (keepYearId?: string) => {
-    const [ys, as] = await Promise.all([store.listYears(), store.listAssets()]);
+    const [ys, as, ts] = await Promise.all([store.listYears(), store.listAssets(), store.listTransfers()]);
     setYears(ys);
     setAssets(as);
+    setTransfers(ts);
     const yid = keepYearId ?? yearId ?? ys[ys.length - 1]?.id ?? '';
     const effective = ys.some((y) => y.id === yid) ? yid : (ys[ys.length - 1]?.id ?? '');
     setYearId(effective);
@@ -237,8 +251,12 @@ export default function App() {
         {page === 'inventory' && (
           <InventoryPage key={yearId} year={year} lists={lists} onSaved={async (m) => { flash(m); await refresh(yearId); }} />
         )}
+        {page === 'transfers' && (
+          <TransfersPage assets={assets} transfers={transfers}
+            onChanged={async (m) => { flash(m); await refresh(yearId); }} />
+        )}
         {page === 'results' && <ResultsPage year={year} lists={lists} />}
-        {page === 'database' && <DatabasePage years={years} assets={assets} currentYearId={yearId} />}
+        {page === 'database' && <DatabasePage years={years} assets={effective} transfers={transfers} currentYearId={yearId} />}
         {page === 'unknown' && (
           <UnknownPage year={year} unknown={unknown} onChanged={async (m) => { flash(m); await refresh(yearId); }} />
         )}
@@ -682,19 +700,327 @@ function InventoryPage(props: {
 }
 
 
-function DatabasePage({ years, assets, currentYearId }: { years: InventoryYear[]; assets: Asset[]; currentYearId: string }) {
+const TRANSFER_LABELS: Record<TransferType, string> = {
+  move: '位置／保管人異動',
+  out: '轉出',
+  scrap: '報廢',
+  in: '轉入',
+  new: '新增（新購）',
+};
+
+/** 下拉式選單＋「其他（自由填寫）」：選其他時顯示文字輸入框。 */
+function SelectOrOther(props: {
+  ariaLabel: string;
+  value: string;
+  options: string[];
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  const isOther = props.value !== '' && !props.options.includes(props.value);
+  const [otherMode, setOtherMode] = useState(isOther);
+  const selectValue = otherMode ? '__other__' : props.value;
+  return (
+    <div className="space-y-2">
+      <select aria-label={props.ariaLabel} className={input} value={selectValue}
+        onChange={(e) => {
+          if (e.target.value === '__other__') { setOtherMode(true); props.onChange(''); }
+          else { setOtherMode(false); props.onChange(e.target.value); }
+        }}>
+        <option value="">{props.placeholder}</option>
+        {props.options.map((o) => <option key={o} value={o}>{o}</option>)}
+        <option value="__other__">其他（自由填寫）</option>
+      </select>
+      {otherMode && (
+        <input aria-label={`${props.ariaLabel}（其他）`} className={input} value={props.value}
+          placeholder="請自行填寫" onChange={(e) => props.onChange(e.target.value)} />
+      )}
+    </div>
+  );
+}
+
+function TransfersPage(props: {
+  assets: Asset[];
+  transfers: Transfer[];
+  onChanged: (msg: string) => Promise<void>;
+}) {
+  const today = new Date();
+  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const todayStr = `${currentMonth}-${String(today.getDate()).padStart(2, '0')}`;
+  const [month, setMonth] = useState(currentMonth);
+  const [type, setType] = useState<TransferType>('move');
+  const [date, setDate] = useState(todayStr);
+  const [suffix, setSuffix] = useState('');
+  const [matches, setMatches] = useState<Asset[]>([]);
+  const [selected, setSelected] = useState<Asset | null>(null);
+  const [assetNumber, setAssetNumber] = useState('');
+  const [itemName, setItemName] = useState('');
+  const [useUntil, setUseUntil] = useState('');
+  const [fromCustodian, setFromCustodian] = useState('');
+  const [toLocation, setToLocation] = useState('');
+  const [toCustodian, setToCustodian] = useState('');
+  const [counterparty, setCounterparty] = useState('');
+  const [classroomCode, setClassroomCode] = useState('');
+  const [category, setCategory] = useState('');
+  const [block, setBlock] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const suffixRef = useRef<HTMLInputElement>(null);
+  const numberRef = useRef<HTMLInputElement>(null);
+
+  const incoming = type === 'in' || type === 'new';
+  const monthTransfers = props.transfers.filter((t) => monthKeyOf(t.date) === month);
+  const locationSuggestions = useMemo(() => [...new Set([
+    ...props.assets.map((a) => a.originalLocation),
+    ...props.transfers.flatMap((t) => [t.fromLocation, t.toLocation]),
+  ].filter((v) => v && v !== '報廢'))].sort(), [props.assets, props.transfers]);
+  const custodianSuggestions = useMemo(() => [...new Set(
+    props.transfers.flatMap((t) => [t.fromCustodian, t.toCustodian]).filter((v) => v && v !== '報廢'),
+  )].sort(), [props.transfers]);
+
+  const resetForm = () => {
+    setSuffix(''); setMatches([]); setSelected(null);
+    setAssetNumber(''); setItemName(''); setUseUntil('');
+    setFromCustodian(''); setToLocation(''); setToCustodian('');
+    setCounterparty(''); setClassroomCode(''); setCategory(''); setBlock(''); setNote(''); setError('');
+    (incoming ? numberRef : suffixRef).current?.focus();
+  };
+
+  const search = async (override?: string) => {
+    setError('');
+    const v = validateSuffixInput(override ?? suffix);
+    if (!v.ok) { setError(v.message); return; }
+    const found = await store.searchAssetsBySuffix(v.suffix);
+    setMatches(found);
+    setSelected(found.length === 1 ? found[0] : null);
+    if (found.length === 1) setCategory(inferTransferCategory(found[0].itemName));
+    if (found.length === 0) setError('查無此後七碼的財產，請確認編號。');
+  };
+
+  const save = async () => {
+    setError('');
+    try {
+      if (incoming) {
+        await store.createIncomingTransfer({
+          type, assetNumber, itemName: itemName || category, useUntil, toLocation, toCustodian,
+          counterparty, note, classroomCode, category, block, date,
+        });
+      } else {
+        if (!selected) { setError('請先輸入後七碼查詢並選擇財產。'); return; }
+        await store.createExistingAssetTransfer({
+          type, assetId: selected.id, toLocation, fromCustodian, toCustodian,
+          counterparty, note, classroomCode, category, block, date,
+        });
+      }
+      setMonth(monthKeyOf(date));
+      await props.onChanged(`已儲存財產異動（${TRANSFER_LABELS[type]}）。`);
+      resetForm();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '儲存失敗');
+    }
+  };
+
+  const field = (label: string, node: React.ReactNode) => (
+    <div>
+      <label className="font-medium">{label}</label>
+      <div className="mt-1">{node}</div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      <section className={card}>
+        <h2 className="text-xl font-bold">財產異動</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          登錄位置／保管人異動、轉出、報廢、轉入與新增。轉出與報廢的財產會自盤點清單與統計排除，刪除該筆異動即恢復。
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {field('異動類型', (
+            <select aria-label="異動類型" className={input} value={type}
+              onChange={(e) => { setType(e.target.value as TransferType); setError(''); }}>
+              {(Object.keys(TRANSFER_LABELS) as TransferType[]).map((t) => (
+                <option key={t} value={t}>{TRANSFER_LABELS[t]}</option>
+              ))}
+            </select>
+          ))}
+          {field('異動日期', (
+            <input aria-label="異動日期" type="date" className={input} value={date}
+              onChange={(e) => setDate(e.target.value)} />
+          ))}
+        </div>
+
+        {!incoming && (
+          <div className="mt-4">
+            <label htmlFor="transfer-suffix" className="font-medium">財產編號後七碼</label>
+            <div className="mt-1 flex gap-2">
+              <input id="transfer-suffix" ref={suffixRef} className={`${input} min-w-0 flex-1 text-center text-2xl font-bold tracking-[0.2em]`}
+                inputMode="numeric" autoComplete="off" maxLength={7} placeholder="3001234"
+                value={suffix}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^\d]/g, '').slice(0, 7);
+                  setSuffix(v); setSelected(null); setMatches([]);
+                  if (v.length === 7) void search(v);
+                }}
+                onKeyDown={(e) => { if (e.key === 'Enter') void search(); }} />
+              <button className={`${btn} shrink-0`} onClick={() => void search()}>查詢</button>
+            </div>
+            {matches.length > 1 && !selected && (
+              <ul className="mt-3 space-y-2">
+                {matches.map((a) => (
+                  <li key={a.id}>
+                    <button className={`${btnGhost} w-full justify-start text-left`} onClick={() => { setSelected(a); setCategory(inferTransferCategory(a.itemName)); }}>
+                      {a.assetNumber}｜{a.itemName}｜目前位置：{a.originalLocation || '（未填）'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {selected && (
+              <dl className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-3">
+                <div><dt className="text-sm text-slate-500">完整財產編號</dt><dd className="font-medium">{selected.assetNumber}</dd></div>
+                <div><dt className="text-sm text-slate-500">財產名稱</dt><dd className="font-medium">{selected.itemName}</dd></div>
+                <div><dt className="text-sm text-slate-500">目前位置</dt><dd className="font-medium">{selected.originalLocation || '（未填）'}</dd></div>
+              </dl>
+            )}
+          </div>
+        )}
+
+        {incoming && (
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {field('完整財產編號', (
+              <input aria-label="完整財產編號" ref={numberRef} className={input} value={assetNumber}
+                onChange={(e) => setAssetNumber(e.target.value)} autoComplete="off" />
+            ))}
+            {field('轉移項目（大項目）', (
+              <SelectOrOther ariaLabel="轉移項目" value={category} options={TRANSFER_CATEGORIES}
+                placeholder="請選擇大項目（電腦主機／螢幕等）"
+                onChange={(v) => { setCategory(v); setItemName(v); }} />
+            ))}
+            {field('使用期限', (
+              <input aria-label="使用期限" className={input} value={useUntil}
+                onChange={(e) => setUseUntil(e.target.value)} placeholder="例如 120/12/31" />
+            ))}
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {!incoming && field('原保管人', (
+            <input aria-label="原保管人" className={input} list="custodian-suggestions" value={fromCustodian}
+              onChange={(e) => setFromCustodian(e.target.value)} />
+          ))}
+          {field('變更後位置', (
+            <input aria-label="變更後位置" className={input} list="location-suggestions"
+              value={type === 'scrap' ? '報廢' : toLocation} disabled={type === 'scrap'}
+              onChange={(e) => setToLocation(e.target.value)} />
+          ))}
+          {field('保管人', (
+            <input aria-label="保管人" className={input} list="custodian-suggestions"
+              value={type === 'scrap' ? '報廢' : toCustodian} disabled={type === 'scrap'}
+              onChange={(e) => setToCustodian(e.target.value)} />
+          ))}
+          {(type === 'out' || type === 'in') && field(type === 'out' ? '轉出去向單位' : '轉入來源單位', (
+            <input aria-label={type === 'out' ? '轉出去向單位' : '轉入來源單位'} className={input}
+              value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
+          ))}
+          {!incoming && field('轉移項目（大項目）', (
+            <SelectOrOther ariaLabel="轉移項目" value={category} options={TRANSFER_CATEGORIES}
+              placeholder="請選擇大項目（電腦主機／螢幕等）" onChange={setCategory} />
+          ))}
+          {field('教室編號（選填）', (
+            <SelectOrOther ariaLabel="教室編號" value={classroomCode} options={CLASSROOM_CODE_OPTIONS}
+              placeholder="請選擇教室編號"
+              onChange={(v) => { setClassroomCode(v); if (CLASSROOM_BLOCK[v]) setBlock(CLASSROOM_BLOCK[v]); }} />
+          ))}
+          {field('區塊（選填）', (
+            <SelectOrOther ariaLabel="區塊" value={block} options={BLOCK_OPTIONS}
+              placeholder="請選擇區塊" onChange={setBlock} />
+          ))}
+          {field('文號／備註（選填）', (
+            <input aria-label="文號／備註" className={input} value={note}
+              onChange={(e) => setNote(e.target.value)} />
+          ))}
+        </div>
+        <datalist id="location-suggestions">
+          {locationSuggestions.map((v) => <option key={v} value={v} />)}
+        </datalist>
+        <datalist id="custodian-suggestions">
+          {custodianSuggestions.map((v) => <option key={v} value={v} />)}
+        </datalist>
+        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{error}</p>}
+        <button className={`${btn} mt-5 min-h-14 w-full text-xl`} onClick={() => void save()}>
+          儲存異動
+        </button>
+      </section>
+
+      <section className={card}>
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-lg font-bold">異動列表（{monthTransfers.length} 筆）</h3>
+          <label className="ml-auto flex items-center gap-2 text-sm text-slate-600">
+            月份
+            <input aria-label="月份" type="month" className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-base"
+              value={month} onChange={(e) => setMonth(e.target.value || currentMonth)} />
+          </label>
+        </div>
+        {monthTransfers.length === 0 ? (
+          <p className="py-4 text-slate-500">本月尚無財產異動。</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {monthTransfers.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+                <label className="flex min-h-11 items-center gap-2 font-medium">
+                  <input type="checkbox" className="h-5 w-5" checked={t.done}
+                    aria-label={`是否完成 ${t.assetNumber}`}
+                    onChange={async (e) => {
+                      await store.updateTransfer(t.id, { done: e.target.checked });
+                      await props.onChanged(e.target.checked ? '已標記完成。' : '已取消完成標記。');
+                    }} />
+                  是否完成
+                </label>
+                <span className="rounded bg-blue-50 px-2 py-0.5 text-sm font-medium text-blue-700">
+                  {TRANSFER_LABELS[t.type]}
+                </span>
+                <span className="font-medium">{t.assetNumber}｜{t.itemName}</span>
+                <span className="text-sm text-slate-600">
+                  {t.date}｜{t.fromLocation || '—'} → {t.toLocation || '—'}
+                  {t.toCustodian ? `｜保管人：${t.toCustodian}` : ''}
+                  {t.counterparty ? `｜${t.type === 'out' ? '去向' : '來源'}：${t.counterparty}` : ''}
+                  {t.category ? `｜項目：${t.category}` : ''}
+                  {t.classroomCode ? `｜教室編號：${t.classroomCode}` : ''}
+                  {t.block ? `｜區塊：${t.block}` : ''}
+                  {t.note ? `｜${t.note}` : ''}
+                </span>
+                <button className="ml-auto min-h-11 px-3 font-medium text-red-600 hover:underline"
+                  onClick={async () => {
+                    if (!window.confirm(`確定刪除這筆異動？${t.assetNumber} ${t.itemName}（${TRANSFER_LABELS[t.type]}）`)) return;
+                    try {
+                      await store.deleteTransfer(t.id);
+                      await props.onChanged('已刪除財產異動。');
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : '刪除失敗');
+                    }
+                  }}>刪除</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function DatabasePage({ years, assets, transfers, currentYearId }: { years: InventoryYear[]; assets: Asset[]; transfers: Transfer[]; currentYearId: string }) {
   const [data, setData] = useState<Record<string, { records: InventoryRecord[]; unknown: UnknownAsset[] }>>({});
   const [openId, setOpenId] = useState<string>('');
   useEffect(() => {
     void (async () => {
       const out: Record<string, { records: InventoryRecord[]; unknown: UnknownAsset[] }> = {};
+      const excluded = excludedAssetIds(transfers);
       for (const y of years) {
         const [records, unknown] = await Promise.all([store.listRecords(y.id), store.listUnknown(y.id)]);
-        out[y.id] = { records, unknown };
+        out[y.id] = { records: records.filter((r) => !excluded.has(r.assetId)), unknown };
       }
       setData(out);
     })();
-  }, [years]);
+  }, [years, transfers]);
   return (
     <div className="space-y-5">
       <section className={card}>

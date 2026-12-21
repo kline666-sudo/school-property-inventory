@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildYearLists,
+  inferTransferCategory,
   searchBySuffix,
   suffixOf,
   validateImportRows,
@@ -110,5 +111,75 @@ describe('後台清冊與統計', () => {
     expect(Object.values(s.byLocation).reduce((a, b) => a + b, 0)).toBe(s.found);
     expect(s.unknown).toBe(1);
     expect(s.completionRate).toBeCloseTo(7 / 8);
+  });
+});
+
+import { effectiveAssets, excludedAssetIds, monthKeyOf, schoolYearOf } from '../src/services/core';
+import type { Transfer } from '../src/types';
+
+const transfer = (assetId: string, type: Transfer['type'], date = '2026-12-01'): Transfer => ({
+  id: `t-${assetId}-${type}`, type, assetNumber: '100000000001', itemName: '設備', assetId,
+  fromLocation: '原位置', toLocation: '新位置', fromCustodian: '甲', toCustodian: '乙',
+  counterparty: '', note: '', date, done: false,
+  createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
+});
+
+describe('財產異動純函式', () => {
+  it('T-12 學年度判定：8 月起算新學年度（9/1/7/8 月）', () => {
+    expect(schoolYearOf('2026-09-01')).toBe(115);
+    expect(schoolYearOf('2027-01-15')).toBe(115);
+    expect(schoolYearOf('2027-07-31')).toBe(115);
+    expect(schoolYearOf('2027-08-01')).toBe(116);
+    expect(schoolYearOf('2026-08-01')).toBe(115);
+    expect(schoolYearOf('2027-03-01')).toBe(115);
+  });
+
+  it('月份鍵由日期推算，格式錯誤拒絕', () => {
+    expect(monthKeyOf('2026-12-21')).toBe('2026-12');
+    expect(monthKeyOf('2027-01-05')).toBe('2027-01');
+    expect(() => monthKeyOf('2026/12/21')).toThrow();
+    expect(() => schoolYearOf('2026-13-01')).toThrow();
+  });
+
+  it('有效財產：排除 out/scrap，move/in/new 不排除', () => {
+    const assets = [asset('1', '100000000001'), asset('2', '100000000002'),
+      asset('3', '100000000003'), asset('4', '100000000004'), asset('5', '100000000005')];
+    const transfers = [
+      transfer('1', 'out'), transfer('2', 'scrap'), transfer('3', 'move'),
+      transfer('4', 'in'), transfer('5', 'new'),
+    ];
+    expect([...excludedAssetIds(transfers)].sort()).toEqual(['1', '2']);
+    expect(effectiveAssets(assets, transfers).map((a) => a.id)).toEqual(['3', '4', '5']);
+    expect(effectiveAssets(assets, [])).toHaveLength(5);
+  });
+
+  it('刪除轉出異動後財產自動恢復，統計恆等式成立', () => {
+    const assets = [asset('1', '100000000001'), asset('2', '100000000002')];
+    const records = [record('1', 'found', 'A')];
+    const withOut = effectiveAssets(assets, [transfer('1', 'out')]);
+    let lists = buildYearLists(withOut, records, []);
+    expect(lists.stats.total).toBe(1);
+    expect(lists.stats.found + lists.stats.missing + lists.stats.notInventoried).toBe(lists.stats.total);
+    const restored = effectiveAssets(assets, []);
+    lists = buildYearLists(restored, records, []);
+    expect(lists.stats.total).toBe(2);
+    expect(lists.stats.found).toBe(1);
+    expect(lists.stats.notInventoried).toBe(1);
+  });
+});
+
+describe('轉移大項目分類推測', () => {
+  it('電腦主機依品牌分類', () => {
+    expect(inferTransferCategory('個人電腦 電腦主機 ACER VM0000')).toBe('電腦主機（Acer）');
+    expect(inferTransferCategory('主機系統 ASUS W000')).toBe('電腦主機（ASUS）');
+    expect(inferTransferCategory('個人電腦 捷元i5-0000')).toBe('電腦主機（捷元）');
+  });
+  it('螢幕與整組分類', () => {
+    expect(inferTransferCategory('顯示器: PHILIPS 000')).toBe('電腦螢幕（PHILIPS）');
+    expect(inferTransferCategory('主機及彩色液晶顯示器(Acer X、Acer Y)')).toBe('個人電腦整組（主機＋螢幕）（Acer）');
+  });
+  it('其他設備與未知', () => {
+    expect(inferTransferCategory('網路交換器 HPE')).toBe('網路交換器');
+    expect(inferTransferCategory('不明物品')).toBe('');
   });
 });

@@ -7,6 +7,8 @@ import type {
   InventoryYear,
   LocationCode,
   RecordStatus,
+  Transfer,
+  TransferType,
   UnknownAsset,
 } from '../types';
 import { suffixOf } from './core';
@@ -199,6 +201,259 @@ export async function deleteUnknown(id: string): Promise<void> {
   await db.delete('unknownAssets', id);
 }
 
+// ---------- Transfers（財產異動） ----------
+export interface TransferInput {
+  type: TransferType;
+  assetNumber: string;
+  itemName: string;
+  assetId: string;
+  fromLocation: string;
+  toLocation: string;
+  fromCustodian: string;
+  toCustodian: string;
+  counterparty: string;
+  note: string;
+  classroomCode?: string;
+  category?: string;
+  block?: string;
+  date: string;
+  done?: boolean;
+}
+
+function validateTransferInput(input: TransferInput): void {
+  if (!['move', 'out', 'scrap', 'in', 'new'].includes(input.type)) {
+    throw new Error('異動類型不正確。');
+  }
+  if (!input.assetNumber.trim() || input.assetNumber.trim().length < 7) {
+    throw new Error('財產編號至少需七碼。');
+  }
+  if (!input.itemName.trim()) throw new Error('請填寫財產名稱。');
+  if (!input.assetId) throw new Error('異動必須對應一筆財產。');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new Error('異動日期格式不正確（需 YYYY-MM-DD）。');
+  }
+}
+
+const sortTransfers = (list: Transfer[]): Transfer[] =>
+  list.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+
+export async function listTransfers(): Promise<Transfer[]> {
+  const db = await getDB();
+  return sortTransfers((await db.getAll('transfers')) as Transfer[]);
+}
+
+/** Transfers in one month (monthKey = YYYY-MM), via the by-date index. */
+export async function listTransfersByMonth(monthKey: string): Promise<Transfer[]> {
+  const db = await getDB();
+  const range = IDBKeyRange.bound(`${monthKey}-01`, `${monthKey}-31`);
+  const list = (await db.getAllFromIndex('transfers', 'by-date', range)) as Transfer[];
+  return sortTransfers(list);
+}
+
+export async function getTransfer(id: string): Promise<Transfer | undefined> {
+  const db = await getDB();
+  return (await db.get('transfers', id)) as Transfer | undefined;
+}
+
+export async function createTransfer(input: TransferInput): Promise<Transfer> {
+  validateTransferInput(input);
+  const now = nowISO();
+  const transfer: Transfer = {
+    id: newId(),
+    type: input.type,
+    assetNumber: input.assetNumber.trim(),
+    itemName: input.itemName.trim(),
+    assetId: input.assetId,
+    fromLocation: input.fromLocation.trim(),
+    toLocation: input.toLocation.trim(),
+    fromCustodian: input.fromCustodian.trim(),
+    toCustodian: input.toCustodian.trim(),
+    counterparty: input.counterparty.trim(),
+    note: input.note.trim(),
+    classroomCode: (input.classroomCode ?? '').trim(),
+    category: (input.category ?? '').trim(),
+    block: (input.block ?? '').trim(),
+    date: input.date,
+    done: input.done ?? false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const db = await getDB();
+  await db.put('transfers', transfer);
+  return transfer;
+}
+
+export async function updateTransfer(
+  id: string,
+  patch: Partial<TransferInput>,
+): Promise<Transfer> {
+  const existing = await getTransfer(id);
+  if (!existing) throw new Error('找不到這筆財產異動。');
+  const merged: TransferInput = { ...existing, ...patch };
+  validateTransferInput(merged);
+  const updated: Transfer = {
+    ...existing,
+    ...merged,
+    assetNumber: merged.assetNumber.trim(),
+    itemName: merged.itemName.trim(),
+    fromLocation: merged.fromLocation.trim(),
+    toLocation: merged.toLocation.trim(),
+    fromCustodian: merged.fromCustodian.trim(),
+    toCustodian: merged.toCustodian.trim(),
+    counterparty: merged.counterparty.trim(),
+    note: merged.note.trim(),
+    classroomCode: (merged.classroomCode ?? '').trim(),
+    category: (merged.category ?? '').trim(),
+    block: (merged.block ?? '').trim(),
+    done: merged.done ?? existing.done,
+    id: existing.id,
+    createdAt: existing.createdAt,
+    updatedAt: nowISO(),
+  };
+  const db = await getDB();
+  await db.put('transfers', updated);
+  return updated;
+}
+
+/**
+ * 登錄既有財產的異動（move／out／scrap）：以清冊現值快照編號、名稱與
+ * 原位置，assets 本身不修改。scrap 時變更後位置與保管人固定為「報廢」。
+ */
+export async function createExistingAssetTransfer(input: {
+  type: 'move' | 'out' | 'scrap';
+  assetId: string;
+  toLocation: string;
+  fromCustodian: string;
+  toCustodian: string;
+  counterparty: string;
+  note: string;
+  classroomCode?: string;
+  category?: string;
+  block?: string;
+  date: string;
+}): Promise<Transfer> {
+  const db = await getDB();
+  const asset = (await db.get('assets', input.assetId)) as Asset | undefined;
+  if (!asset) throw new Error('找不到這筆財產，請重新查詢後七碼。');
+  const scrap = input.type === 'scrap';
+  return createTransfer({
+    type: input.type,
+    assetNumber: asset.assetNumber,
+    itemName: asset.itemName,
+    assetId: asset.id,
+    fromLocation: asset.originalLocation,
+    toLocation: scrap ? '報廢' : input.toLocation,
+    fromCustodian: input.fromCustodian,
+    toCustodian: scrap ? '報廢' : input.toCustodian,
+    counterparty: input.counterparty,
+    note: input.note,
+    classroomCode: input.classroomCode,
+    category: input.category,
+    block: input.block,
+    date: input.date,
+  });
+}
+
+/**
+ * 登錄轉入／新增：在同一 transaction 內建立 assets 與 transfers。
+ * 編號至少七碼且不可與既有清冊重複（沿用匯入清冊驗證規則）。
+ */
+export async function createIncomingTransfer(input: {
+  type: 'in' | 'new';
+  assetNumber: string;
+  itemName: string;
+  useUntil: string;
+  toLocation: string;
+  toCustodian: string;
+  counterparty: string;
+  note: string;
+  classroomCode?: string;
+  category?: string;
+  block?: string;
+  date: string;
+}): Promise<{ asset: Asset; transfer: Transfer }> {
+  const assetNumber = input.assetNumber.trim();
+  if (assetNumber.length < 7) throw new Error('財產編號至少需七碼。');
+  if (!input.itemName.trim()) throw new Error('請填寫財產名稱。');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new Error('異動日期格式不正確（需 YYYY-MM-DD）。');
+  }
+  const db = await getDB();
+  const tx = db.transaction(['assets', 'transfers'], 'readwrite');
+  try {
+    const existing = await tx.objectStore('assets').index('by-assetNumber').get(assetNumber);
+    if (existing) throw new Error('財產編號已存在於原始清冊，不可重複登錄。');
+    const now = nowISO();
+    const asset: Asset = {
+      id: newId(),
+      assetNumber,
+      suffix: suffixOf(assetNumber),
+      itemName: input.itemName.trim(),
+      useUntil: input.useUntil.trim(),
+      originalLocation: input.toLocation.trim(),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const transfer: Transfer = {
+      id: newId(),
+      type: input.type,
+      assetNumber,
+      itemName: asset.itemName,
+      assetId: asset.id,
+      fromLocation: '',
+      toLocation: input.toLocation.trim(),
+      fromCustodian: '',
+      toCustodian: input.toCustodian.trim(),
+      counterparty: input.counterparty.trim(),
+      note: input.note.trim(),
+      classroomCode: (input.classroomCode ?? '').trim(),
+      category: (input.category ?? '').trim(),
+      block: (input.block ?? '').trim(),
+      date: input.date,
+      done: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await tx.objectStore('assets').put(asset);
+    await tx.objectStore('transfers').put(transfer);
+    await tx.done;
+    return { asset, transfer };
+  } catch (err) {
+    void tx.done.catch(() => undefined);
+    try { tx.abort(); } catch { /* already finished */ }
+    throw err;
+  }
+}
+
+/**
+ * 刪除異動。move／out／scrap 只刪異動本身（out／scrap 刪除後財產自動
+ * 恢復盤點）；in／new 若該財產已有盤點紀錄則拒絕，否則連同當初建立的
+ * assets 一併刪除（同一 transaction）。
+ */
+export async function deleteTransfer(id: string): Promise<void> {
+  const db = await getDB();
+  const transfer = (await db.get('transfers', id)) as Transfer | undefined;
+  if (!transfer) throw new Error('找不到這筆財產異動。');
+  if (transfer.type !== 'in' && transfer.type !== 'new') {
+    await db.delete('transfers', id);
+    return;
+  }
+  const tx = db.transaction(['transfers', 'assets', 'inventoryRecords'], 'readwrite');
+  try {
+    const records = (await tx.objectStore('inventoryRecords').getAll()) as InventoryRecord[];
+    if (records.some((r) => r.assetId === transfer.assetId)) {
+      throw new Error('此財產已有盤點紀錄，不可刪除轉入／新增異動。');
+    }
+    await tx.objectStore('transfers').delete(id);
+    await tx.objectStore('assets').delete(transfer.assetId);
+    await tx.done;
+  } catch (err) {
+    void tx.done.catch(() => undefined);
+    try { tx.abort(); } catch { /* already finished */ }
+    throw err;
+  }
+}
+
 // ---------- Backup / restore ----------
 export async function exportBackup(): Promise<BackupData> {
   const db = await getDB();
@@ -210,6 +465,7 @@ export async function exportBackup(): Promise<BackupData> {
     inventoryYears: (await db.getAll('inventoryYears')) as InventoryYear[],
     inventoryRecords: (await db.getAll('inventoryRecords')) as InventoryRecord[],
     unknownAssets: (await db.getAll('unknownAssets')) as UnknownAsset[],
+    transfers: (await db.getAll('transfers')) as Transfer[],
   };
 }
 
