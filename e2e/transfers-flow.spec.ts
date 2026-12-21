@@ -12,7 +12,7 @@ test('財產異動：登錄 move、勾選完成、登錄 new、刪除異動', as
   await page.locator('nav').getByRole('button', { name: '資料管理' }).click();
   const csv = [
     '財產編號,內容物名稱,使用期限,原存放位置',
-    '001234567890,投影機,120/12/31,資訊教室',
+    '001234567890,投影機,120/12/31,"一甲教室（備註：依據測試函辦理）"',
   ].join('\n');
   await page.locator('input[type="file"][accept=".xlsx,.xls,.csv"]').setInputFiles({
     name: 'assets.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8'),
@@ -26,12 +26,15 @@ test('財產異動：登錄 move、勾選完成、登錄 new、刪除異動', as
   await page.getByLabel('財產編號後七碼').fill('4567890');
   await expect(page.getByText('001234567890').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('投影機', { exact: true })).toBeVisible();
-  await page.getByLabel('變更後位置').fill('電腦教室');
+  const locationOptions = await page.locator('#location-suggestions option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
+  expect(locationOptions).toContain('70 一丙');
+  expect(locationOptions.some((v) => v.includes('備註'))).toBe(false);
+  await page.getByLabel('變更後位置').fill('70 一丙');
   await page.getByLabel('保管人', { exact: true }).fill('乙老師');
-  await page.getByLabel('教室編號').fill('301');
+  await expect(page.getByLabel('教室編號')).toHaveValue('70 一丙');
   await page.getByRole('button', { name: '儲存異動' }).click();
   await expect(page.getByText(/已儲存財產異動/)).toBeVisible();
-  await expect(page.getByText(/教室編號：301/)).toBeVisible();
+  await expect(page.getByText(/教室編號：70 一丙/)).toBeVisible();
 
   // 勾選是否完成
   await page.getByLabel('是否完成 001234567890').check();

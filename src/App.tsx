@@ -769,10 +769,8 @@ function TransfersPage(props: {
 
   const incoming = type === 'in' || type === 'new';
   const monthTransfers = props.transfers.filter((t) => monthKeyOf(t.date) === month);
-  const locationSuggestions = useMemo(() => [...new Set([
-    ...props.assets.map((a) => a.originalLocation),
-    ...props.transfers.flatMap((t) => [t.fromLocation, t.toLocation]),
-  ].filter((v) => v && v !== '報廢'))].sort(), [props.assets, props.transfers]);
+  // 變更後位置建議只列教室「編號 名稱」，不帶入清冊原位置的備註／文號文字。
+  const locationSuggestions = CLASSROOM_CODE_OPTIONS;
   const custodianSuggestions = useMemo(() => [...new Set(
     props.transfers.flatMap((t) => [t.fromCustodian, t.toCustodian]).filter((v) => v && v !== '報廢'),
   )].sort(), [props.transfers]);
@@ -910,7 +908,14 @@ function TransfersPage(props: {
           {field('變更後位置', (
             <input aria-label="變更後位置" className={input} list="location-suggestions"
               value={type === 'scrap' ? '報廢' : toLocation} disabled={type === 'scrap'}
-              onChange={(e) => setToLocation(e.target.value)} />
+              placeholder="請選擇教室（編號 名稱）"
+              onChange={(e) => {
+                setToLocation(e.target.value);
+                if (CLASSROOM_CODE_OPTIONS.includes(e.target.value)) {
+                  setClassroomCode(e.target.value);
+                  if (CLASSROOM_BLOCK[e.target.value]) setBlock(CLASSROOM_BLOCK[e.target.value]);
+                }
+              }} />
           ))}
           {field('保管人', (
             <input aria-label="保管人" className={input} list="custodian-suggestions"
