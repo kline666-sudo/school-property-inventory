@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import {
   BLOCK_OPTIONS,
   CLASSROOM_BLOCK,
@@ -449,23 +450,54 @@ function InventoryPage(props: {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimer = useRef<number | undefined>(undefined);
+  const zxingControls = useRef<IScannerControls | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanSupported] = useState(() => barcodeDetectorCtor() !== null);
+  // 有相機 API 就顯示掃碼鈕：Android Chrome 用內建 BarcodeDetector，
+  // iPhone Safari 等不支援 BarcodeDetector 的瀏覽器改用 ZXing 解碼。
+  const [scanSupported] = useState(() => 'mediaDevices' in navigator);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
   useEffect(() => () => stopScan(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopScan = () => {
     window.clearInterval(scanTimer.current);
+    zxingControls.current?.stop();
+    zxingControls.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setScanning(false);
   };
 
+  const handleScanned = (raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 7) {
+      const suffix7 = digits.slice(-7);
+      stopScan();
+      setSuffix(suffix7);
+      void search(suffix7);
+    }
+  };
+
   const startScan = async () => {
     const Ctor = barcodeDetectorCtor();
-    if (!Ctor) { setError('此瀏覽器不支援相機掃碼，請手動輸入後七碼。'); return; }
     setError('');
+    if (!Ctor) {
+      // iPhone Safari 等：用 ZXing 從相機畫面解碼（QR code 與一維條碼皆可）
+      try {
+        setScanning(true);
+        await new Promise((r) => window.setTimeout(r, 50));
+        const reader = new BrowserMultiFormatReader();
+        zxingControls.current = await reader.decodeFromConstraints(
+          { video: { facingMode: 'environment' }, audio: false },
+          videoRef.current ?? undefined,
+          (result) => { if (result) handleScanned(result.getText()); },
+        );
+      } catch {
+        stopScan();
+        setError('無法開啟相機（權限被拒或無相機），請允許相機權限後再試，或手動輸入後七碼。');
+      }
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' }, audio: false,
