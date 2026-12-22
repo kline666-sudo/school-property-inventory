@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   BLOCK_OPTIONS,
   CLASSROOM_BLOCK,
@@ -32,11 +33,12 @@ import {
   type ParsedSheet,
 } from './services/excel';
 
-type Page = 'home' | 'inventory' | 'transfers' | 'results' | 'unknown' | 'pending' | 'missing' | 'database' | 'data' | 'years';
+type Page = 'home' | 'inventory' | 'transfers' | 'labels' | 'results' | 'unknown' | 'pending' | 'missing' | 'database' | 'data' | 'years';
 const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'home', label: '系統首頁', short: '首頁', icon: '⌂' },
   { id: 'inventory', label: '財產盤點', short: '盤點', icon: '✓' },
   { id: 'transfers', label: '財產異動', short: '異動', icon: '⇄' },
+  { id: 'labels', label: '標籤列印', short: '標籤', icon: '🏷' },
   { id: 'results', label: '盤點成果', short: '成果', icon: '▦' },
   { id: 'unknown', label: '不明財產', short: '不明', icon: '？' },
   { id: 'pending', label: '尚未盤點', short: '尚未', icon: '◷' },
@@ -46,7 +48,7 @@ const NAV: { id: Page; label: string; short: string; icon: string }[] = [
   { id: 'years', label: '年度設定', short: '年度', icon: '⚙' },
 ];
 const BOTTOM_NAV: Page[] = ['home', 'inventory', 'results', 'data', 'years'];
-const MORE_NAV: Page[] = ['transfers', 'unknown', 'pending', 'missing', 'database'];
+const MORE_NAV: Page[] = ['transfers', 'labels', 'unknown', 'pending', 'missing', 'database'];
 
 const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
 const btnGhost = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
@@ -255,6 +257,7 @@ export default function App() {
           <TransfersPage assets={assets} transfers={transfers}
             onChanged={async (m) => { flash(m); await refresh(yearId); }} />
         )}
+        {page === 'labels' && <LabelsPage assets={effective} />}
         {page === 'results' && <ResultsPage year={year} lists={lists} />}
         {page === 'database' && <DatabasePage years={years} assets={effective} transfers={transfers} currentYearId={yearId} />}
         {page === 'unknown' && (
@@ -1009,6 +1012,75 @@ function TransfersPage(props: {
         )}
       </section>
     </div>
+  );
+}
+
+function LabelsPage({ assets }: { assets: Asset[] }) {
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [qrSvgs, setQrSvgs] = useState<Record<string, string>>({});
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return assets;
+    return assets.filter((a) => a.assetNumber.toLowerCase().includes(q) || a.itemName.toLowerCase().includes(q) || a.originalLocation.toLowerCase().includes(q));
+  }, [assets, query]);
+  const chosen = useMemo(() => assets.filter((a) => selected.has(a.id)), [assets, selected]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const a of chosen) {
+        // QR 內容：財產名稱＋財產編號（掃碼盤點用）
+        next[a.id] = await QRCode.toString(`${a.itemName}\n${a.assetNumber}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+      }
+      if (!cancelled) setQrSvgs(next);
+    })();
+    return () => { cancelled = true; };
+  }, [chosen]);
+  const toggle = (id: string) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  return (
+    <section className={card}>
+      <div className="label-print-hide">
+        <h2 className="mb-1 text-xl font-bold">財產標籤列印（3×7cm）</h2>
+        <p className="mb-3 text-sm text-slate-500">勾選財產後按「列印標籤」，用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。QR code 內容為財產名稱＋財產編號。列印時請選 A4、邊界「無」或最小、縮放 100%。</p>
+        <input className={input} placeholder="搜尋編號、名稱或位置" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="my-3 flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
+          <button className={btnGhost} onClick={() => setSelected(new Set())}>清除勾選</button>
+          <button className={btn} disabled={chosen.length === 0} onClick={() => window.print()}>列印標籤（已選 {chosen.length} 張）</button>
+        </div>
+        <ul className="mb-4 max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+          {filtered.map((a) => (
+            <li key={a.id}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
+                <input type="checkbox" className="h-5 w-5" checked={selected.has(a.id)} onChange={() => toggle(a.id)} />
+                <span className="font-mono font-bold text-blue-700">{a.assetNumber}</span>
+                <span className="min-w-0 flex-1 truncate">{a.itemName}</span>
+                <span className="truncate text-sm text-slate-500">{a.originalLocation}</span>
+              </label>
+            </li>
+          ))}
+          {filtered.length === 0 && <li className="px-3 py-4 text-slate-500">查無財產（請先於資料管理匯入清冊）。</li>}
+        </ul>
+      </div>
+      <div className="label-sheet" aria-label="標籤預覽">
+        {chosen.map((a) => (
+          <div className="label-3x7" key={a.id}>
+            <div className="label-3x7__qr" dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
+            <div className="label-3x7__meta">
+              <div className="label-3x7__school">日南國小</div>
+              <div className="label-3x7__name">{a.itemName}</div>
+              <div className="label-3x7__number">{a.assetNumber}</div>
+              <div className="label-3x7__loc">{a.originalLocation}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

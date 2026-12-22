@@ -21,3 +21,62 @@ textarea {
 button {
   touch-action: manipulation;
 }
+
+/* ===== 財產標籤 3×7cm（A4 標籤貼紙，一頁 2 欄 × 9 列） ===== */
+.label-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, 70mm);
+  gap: 2mm 4mm;
+  justify-content: center;
+}
+.label-3x7 {
+  width: 70mm;
+  height: 30mm;
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  padding: 2mm;
+  border: 1px dashed #cbd5e1;
+  border-radius: 2mm;
+  background: #fff;
+  color: #0f172a;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.label-3x7__qr {
+  flex: 0 0 24mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.label-3x7__qr svg {
+  width: 22mm;
+  height: 22mm;
+  display: block;
+  shape-rendering: crispEdges; /* 讓黑白色塊邊緣銳利，減少列印暈邊 */
+}
+.label-3x7__meta {
+  flex: 1;
+  min-width: 0; /* 確保 flex 子元素能正確觸發 ellipsis 截斷 */
+}
+.label-3x7__school { font-size: 9pt; color: #475569; }
+.label-3x7__name {
+  font-size: 12pt; font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.label-3x7__number { font-family: ui-monospace, monospace; font-size: 11pt; font-weight: 700; word-break: break-all; }
+.label-3x7__loc {
+  font-size: 9pt; color: #475569;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body * { visibility: hidden; }
+  .label-sheet, .label-sheet * { visibility: visible; }
+  .label-sheet {
+    position: absolute; left: 0; top: 0;
+    gap: 0 4mm;
+  }
+  .label-3x7 { border: none; page-break-inside: avoid; }
+  .label-print-hide { display: none; }
+}
