@@ -456,7 +456,16 @@ function InventoryPage(props: {
   // iPhone Safari 等不支援 BarcodeDetector 的瀏覽器改用 ZXing 解碼。
   const [scanSupported] = useState(() => 'mediaDevices' in navigator);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    inputRef.current?.focus();
+    // 進入盤點頁自動開啟相機掃描（iOS 會自動跳出相機權限詢問，仍需使用者按允許）
+    if (!autoStarted.current && props.year && 'mediaDevices' in navigator) {
+      autoStarted.current = true;
+      void startScan();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => () => stopScan(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopScan = () => {
