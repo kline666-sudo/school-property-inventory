@@ -1,5 +1,58 @@
 @import "tailwindcss";
 
+/* ===== 現場作業型配色 =====
+   骨架：米灰底＋墨藍錨點（MUUUUU 秩序）；正常狀態安靜低調，
+   異常（未找到／不明財產）才用飽和紅／琥珀跳出來。
+   透過覆寫 Tailwind 色票，全站 className 不必逐一改色。 */
+@theme {
+  /* 中性色：暖米灰（原 slate） */
+  --color-slate-50: #f4f1ea;
+  --color-slate-100: #ebe6da;
+  --color-slate-200: #ddd5c4;
+  --color-slate-300: #c2b8a2;
+  --color-slate-400: #9a917e;
+  --color-slate-500: #6f6757;
+  --color-slate-600: #554e40;
+  --color-slate-700: #403a30;
+  --color-slate-800: #2c2820;
+  --color-slate-900: #1e1b15;
+  /* 主色錨點：低飽和墨藍（原 blue） */
+  --color-blue-50: #e8eef1;
+  --color-blue-100: #d3dfe6;
+  --color-blue-200: #a9bfcd;
+  --color-blue-300: #7d9db1;
+  --color-blue-500: #3d637c;
+  --color-blue-600: #2f5269;
+  --color-blue-700: #27465c;
+  --color-blue-800: #1f3a4d;
+  /* 已盤點／存在：安靜但明確的鼠尾草綠（原 green） */
+  --color-green-50: #eef3ec;
+  --color-green-100: #dde8d8;
+  --color-green-200: #c3d4bd;
+  --color-green-500: #5d8a5a;
+  --color-green-600: #4a7a4c;
+  --color-green-700: #3d6840;
+  --color-green-800: #2f5233;
+  /* 異常警示：飽和紅，只用在未找到／錯誤／危險操作（原 red） */
+  --color-red-50: #fdecea;
+  --color-red-100: #fad9d5;
+  --color-red-200: #f5b5ae;
+  --color-red-300: #ec8a80;
+  --color-red-500: #d63a2e;
+  --color-red-600: #c22e22;
+  --color-red-700: #a3261c;
+  --color-red-800: #7e1d16;
+  /* 不明財產警示：飽和琥珀（原 amber） */
+  --color-amber-50: #fdf3e0;
+  --color-amber-100: #fae7c3;
+  --color-amber-200: #f3d193;
+  --color-amber-300: #eab54f;
+  --color-amber-500: #d98e04;
+  --color-amber-600: #b97708;
+  --color-amber-700: #965f06;
+  --color-amber-800: #744a05;
+}
+
 html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
@@ -7,8 +60,16 @@ html {
 
 body {
   font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  background: #f4f1ea;
+  color: #2c2820;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+}
+
+/* 現場強光下也要看得清焦點位置 */
+:focus-visible {
+  outline: 3px solid #2f5269;
+  outline-offset: 2px;
 }
 
 /* 輸入欄字體至少 16px，避免 iOS Safari 聚焦時自動縮放 */

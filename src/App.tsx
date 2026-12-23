@@ -51,10 +51,14 @@ const NAV: { id: Page; label: string; short: string; icon: string }[] = [
 const BOTTOM_NAV: Page[] = ['home', 'inventory', 'results', 'data', 'years'];
 const MORE_NAV: Page[] = ['transfers', 'labels', 'unknown', 'pending', 'missing', 'database'];
 
-const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
-const btnGhost = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
-const input = 'min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none';
-const card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
+const btn = 'inline-flex min-h-12 items-center justify-center rounded-2xl bg-blue-600 px-5 py-3 text-base font-bold text-white shadow-sm transition active:scale-[0.98] hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50';
+const btnAlert = 'inline-flex min-h-12 items-center justify-center rounded-2xl bg-red-600 px-5 py-3 text-base font-bold text-white shadow-sm transition active:scale-[0.98] hover:bg-red-700 active:bg-red-800 disabled:opacity-50';
+const btnWarn = 'inline-flex min-h-12 items-center justify-center rounded-2xl bg-amber-600 px-5 py-3 text-base font-bold text-white shadow-sm transition active:scale-[0.98] hover:bg-amber-700 active:bg-amber-800 disabled:opacity-50';
+const btnGhost = 'inline-flex min-h-12 items-center justify-center rounded-2xl border-2 border-slate-300 bg-white px-5 py-3 text-base font-bold text-slate-700 transition active:scale-[0.98] hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50';
+const input = 'min-h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base focus:border-blue-600 focus:outline-none';
+const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_0_rgba(44,40,32,0.05)] sm:p-5';
+const cardAlert = 'rounded-2xl border-[3px] border-red-600 bg-red-50 p-4 sm:p-5';
+const cardWarn = 'rounded-2xl border-[3px] border-amber-600 bg-amber-50 p-4 sm:p-5';
 
 // A–F 大按鈕格：一鍵點選，適合單手操作
 function LocationPicker(props: {
@@ -65,8 +69,8 @@ function LocationPicker(props: {
 }) {
   return (
     <div>
-      <span className="font-medium">{props.label}</span>
-      <div role="radiogroup" aria-label={props.label} className="mt-2 grid grid-cols-3 gap-2">
+      <span className="text-lg font-bold">{props.label}</span>
+      <div role="radiogroup" aria-label={props.label} className="mt-2 grid grid-cols-3 gap-2.5">
         {LOCATIONS.map((l) => (
           <button
             key={l}
@@ -75,14 +79,14 @@ function LocationPicker(props: {
             aria-checked={props.value === l}
             disabled={props.disabled}
             onClick={() => props.onChange(l)}
-            className={`min-h-16 rounded-xl border-2 px-1 py-2 font-bold transition-colors disabled:opacity-40 ${
+            className={`min-h-20 rounded-2xl border-[3px] px-1 py-2.5 font-bold transition active:scale-[0.97] disabled:opacity-40 ${
               props.value === l
-                ? 'border-blue-600 bg-blue-600 text-white'
-                : 'border-slate-300 bg-white text-slate-700 active:bg-slate-100'
+                ? 'border-blue-700 bg-blue-600 text-white shadow-md'
+                : 'border-slate-300 bg-slate-50 text-slate-700 active:bg-slate-100'
             }`}
           >
-            <span className="block text-2xl leading-none">{l}</span>
-            <span className="mt-1 block text-xs font-medium leading-tight">{LOCATION_LABELS[l]}</span>
+            <span className="block text-3xl font-extrabold leading-none">{l}</span>
+            <span className="mt-1.5 block text-[13px] font-bold leading-tight">{LOCATION_LABELS[l]}</span>
           </button>
         ))}
       </div>
@@ -92,17 +96,17 @@ function LocationPicker(props: {
 
 // 是否存在：兩個大按鈕切換
 function ExistsToggle(props: { value: boolean; onChange: (v: boolean) => void }) {
-  const base = 'h-14 flex-1 rounded-xl border-2 text-lg font-bold transition-colors';
+  const base = 'h-16 flex-1 rounded-2xl border-[3px] text-xl font-extrabold transition active:scale-[0.98]';
   return (
     <div>
-      <span className="font-medium">財產是否存在</span>
-      <div role="radiogroup" aria-label="財產是否存在" className="mt-2 flex gap-2">
+      <span className="text-lg font-bold">財產是否存在</span>
+      <div role="radiogroup" aria-label="財產是否存在" className="mt-2 flex gap-2.5">
         <button type="button" role="radio" aria-checked={props.value} onClick={() => props.onChange(true)}
-          className={`${base} ${props.value ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 bg-white text-slate-600 active:bg-slate-100'}`}>
+          className={`${base} ${props.value ? 'border-green-700 bg-green-600 text-white shadow-md' : 'border-slate-300 bg-slate-50 text-slate-600 active:bg-slate-100'}`}>
           ✓ 存在
         </button>
         <button type="button" role="radio" aria-checked={!props.value} onClick={() => props.onChange(false)}
-          className={`${base} ${!props.value ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-600 active:bg-slate-100'}`}>
+          className={`${base} ${!props.value ? 'border-red-700 bg-red-600 text-white shadow-md' : 'border-slate-300 bg-slate-50 text-slate-600 active:bg-slate-100'}`}>
           ✕ 未找到
         </button>
       </div>
@@ -117,7 +121,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
       {/* 手機：卡片式，不需橫向捲動 */}
       <ul className="space-y-3 md:hidden">
         {rows.map((row, i) => (
-          <li key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <li key={i} className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3.5">
             {row.map((c, j) => (
               <div key={j} className="flex gap-2 py-0.5">
                 <span className="w-24 shrink-0 text-sm text-slate-500">{head[j]}</span>
@@ -207,15 +211,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-base text-slate-800">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 border-b-2 border-slate-200 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 sm:gap-3">
-          <h1 className="text-base font-bold sm:text-lg">學校財產年度盤點管理系統</h1>
+          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-extrabold text-white">✓</span>
+          <h1 className="text-base font-extrabold tracking-wide sm:text-lg">學校財產年度盤點管理系統</h1>
           <div className="ml-auto flex items-center gap-2">
             <label htmlFor="year-select" className="hidden text-sm text-slate-500 sm:inline">盤點年度</label>
             <select
               id="year-select"
               aria-label="盤點年度"
-              className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-base"
+              className="min-h-11 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-base font-bold"
               value={yearId}
               onChange={(e) => void switchYear(e.target.value)}
             >
@@ -231,7 +236,7 @@ export default function App() {
             <button
               key={n.id}
               onClick={() => setPage(n.id)}
-              className={`min-h-11 rounded-lg px-3 py-2 font-medium ${
+              className={`min-h-11 rounded-full px-4 py-2 font-bold ${
                 page === n.id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -243,8 +248,9 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-3 py-4 pb-28 sm:px-4 sm:py-6 md:pb-6">
         {notice && (
-          <div role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-800">
-            {notice}
+          <div role="status" className="mb-4 flex items-start gap-2.5 rounded-2xl border-[3px] border-green-600 bg-green-50 px-4 py-3 text-lg font-bold text-green-800">
+            <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-600 text-base font-extrabold text-white">✓</span>
+            <span>{notice}</span>
           </div>
         )}
         {page === 'home' && (
@@ -273,8 +279,8 @@ export default function App() {
           </section>
         )}
         {page === 'missing' && (
-          <section className={card}>
-            <h2 className="mb-3 text-xl font-bold">已盤點但未找到清冊（{lists.missing.length} 筆）</h2>
+          <section className={lists.missing.length > 0 ? cardAlert : card}>
+            <h2 className="mb-3 text-xl font-extrabold text-red-700">✕ 已盤點但未找到清冊（{lists.missing.length} 筆）</h2>
             <Table head={['財產編號', '內容物名稱', '使用期限', '原存放位置', '盤點日期']}
               rows={lists.missing.map(({ asset, record }) => [
                 asset.assetNumber, asset.itemName, asset.useUntil, asset.originalLocation,
@@ -300,13 +306,13 @@ export default function App() {
       {moreOpen && (
         <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
           <button aria-label="關閉更多選單" className="fixed inset-0 bg-black/30" onClick={() => setMoreOpen(false)} />
-          <div className="relative mx-3 mb-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="relative mx-3 mb-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-3xl border-2 border-slate-200 bg-white p-2 shadow-xl">
             {MORE_NAV.map((id) => {
               const n = NAV.find((x) => x.id === id)!;
               return (
                 <button key={id}
                   onClick={() => { setPage(id); setMoreOpen(false); }}
-                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-left text-lg font-medium ${page === id ? 'bg-blue-50 text-blue-700' : 'text-slate-700 active:bg-slate-100'}`}>
+                  className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-lg font-bold ${page === id ? 'bg-blue-600 text-white' : 'text-slate-700 active:bg-slate-100'}`}>
                   <span aria-hidden className="text-xl">{n.icon}</span>{n.label}
                 </button>
               );
@@ -315,7 +321,7 @@ export default function App() {
         </div>
       )}
       <nav aria-label="手機導覽"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <div className="grid grid-cols-6">
           {BOTTOM_NAV.map((id) => {
             const n = NAV.find((x) => x.id === id)!;
@@ -323,16 +329,16 @@ export default function App() {
             return (
               <button key={id} onClick={() => { setPage(id); setMoreOpen(false); }}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 ${active ? 'font-bold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
-                <span aria-hidden className="text-xl leading-none">{n.icon}</span>
-                <span className="text-xs leading-none">{n.short}</span>
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 py-1.5 ${active ? 'font-extrabold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
+                <span aria-hidden className={`grid h-8 w-12 place-items-center rounded-full text-xl leading-none ${active ? 'bg-blue-600 text-white' : ''}`}>{n.icon}</span>
+                <span className="text-[13px] leading-none">{n.short}</span>
               </button>
             );
           })}
           <button onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 ${MORE_NAV.includes(page) ? 'font-bold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
-            <span aria-hidden className="text-xl leading-none">≡</span>
-            <span className="text-xs leading-none">更多</span>
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 py-1.5 ${MORE_NAV.includes(page) ? 'font-extrabold text-blue-700' : 'text-slate-500 active:bg-slate-100'}`}>
+            <span aria-hidden className={`grid h-8 w-12 place-items-center rounded-full text-xl leading-none ${MORE_NAV.includes(page) ? 'bg-blue-600 text-white' : ''}`}>≡</span>
+            <span className="text-[13px] leading-none">更多</span>
           </button>
         </div>
       </nav>
@@ -342,21 +348,30 @@ export default function App() {
 
 function StatsGrid({ lists }: { lists: ReturnType<typeof buildYearLists> }) {
   const s = lists.stats;
-  const items: [string, string][] = [
-    ['原始財產總數', String(s.total)],
-    ['已找到', String(s.found)],
-    ['已盤點但未找到', String(s.missing)],
-    ['尚未盤點', String(s.notInventoried)],
-    ['不明財產', String(s.unknown)],
-    ['盤點完成率', s.total === 0 ? '—' : `${(s.completionRate * 100).toFixed(1)}%`],
-    ...LOCATIONS.map((l) => [`${l}（${LOCATION_LABELS[l]}）`, String(s.byLocation[l])] as [string, string]),
+  // 現場作業型：完成率是大數字錨點；未找到／不明財產有筆數時飽和跳色，正常時安靜。
+  type Tone = 'normal' | 'anchor' | 'found' | 'alert' | 'warn';
+  const items: { label: string; value: string; tone: Tone }[] = [
+    { label: '盤點完成率', value: s.total === 0 ? '—' : `${(s.completionRate * 100).toFixed(1)}%`, tone: 'anchor' },
+    { label: '原始財產總數', value: String(s.total), tone: 'normal' },
+    { label: '已找到', value: String(s.found), tone: 'found' },
+    { label: '已盤點但未找到', value: String(s.missing), tone: s.missing > 0 ? 'alert' : 'normal' },
+    { label: '尚未盤點', value: String(s.notInventoried), tone: 'normal' },
+    { label: '不明財產', value: String(s.unknown), tone: s.unknown > 0 ? 'warn' : 'normal' },
+    ...LOCATIONS.map((l) => ({ label: `${l}（${LOCATION_LABELS[l]}）`, value: String(s.byLocation[l]), tone: 'normal' as Tone })),
   ];
+  const toneClass: Record<Tone, string> = {
+    normal: 'border-slate-200 bg-white text-slate-800',
+    anchor: 'border-blue-700 bg-blue-600 text-white',
+    found: 'border-green-200 bg-green-50 text-green-800',
+    alert: 'border-red-600 bg-red-50 text-red-700',
+    warn: 'border-amber-600 bg-amber-50 text-amber-800',
+  };
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm">
-          <div className="text-2xl font-bold">{value}</div>
-          <div className="mt-1 text-sm text-slate-500">{label}</div>
+      {items.map(({ label, value, tone }) => (
+        <div key={label} className={`rounded-2xl border-2 p-4 text-center ${toneClass[tone]}`}>
+          <div className={`font-extrabold tabular-nums ${tone === 'anchor' ? 'text-4xl' : 'text-3xl'}`}>{value}</div>
+          <div className={`mt-1 text-sm font-bold ${tone === 'anchor' ? 'text-blue-100' : 'opacity-70'}`}>{label}</div>
         </div>
       ))}
     </div>
@@ -386,15 +401,15 @@ function HomePage(props: {
   return (
     <div className="space-y-5">
       <section className={card}>
-        <h2 className="text-xl font-bold">系統首頁</h2>
+        <h2 className="text-2xl font-extrabold">系統首頁</h2>
         <p className="mt-2 text-slate-600">
           原始財產清冊目前共 {props.assetCount} 筆
           {props.year ? `；目前年度「${props.year.yearName}」進度如下。` : '；請先到「年度設定」建立盤點年度。'}
         </p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <button className={`${btn} min-h-14 text-lg`} onClick={() => props.onGo('inventory')}>開始財產盤點</button>
-          <button className={btnGhost} onClick={() => props.onGo('data')}>匯入財產清冊</button>
-          <button className={btnGhost} onClick={() => props.onGo('years')}>年度設定</button>
+          <button className={`${btn} min-h-16 w-full text-xl font-extrabold sm:w-auto`} onClick={() => props.onGo('inventory')}>✓ 開始財產盤點</button>
+          <button className={`${btnGhost} min-h-14 text-lg`} onClick={() => props.onGo('data')}>匯入財產清冊</button>
+          <button className={`${btnGhost} min-h-14 text-lg`} onClick={() => props.onGo('years')}>年度設定</button>
         </div>
       </section>
       {props.year && <StatsGrid lists={props.lists} />}
@@ -617,23 +632,29 @@ function InventoryPage(props: {
   return (
     <div className="space-y-5">
       <section className={card}>
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h2 className="text-xl font-bold">財產盤點</h2>
-          <span className="text-slate-500">
-            {year.yearName}｜已盤點 {s.found + s.missing} / {s.total}（完成率 {(s.completionRate * 100).toFixed(1)}%）
-          </span>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold">財產盤點</h2>
+            <p className="mt-1 font-medium text-slate-500">
+              {year.yearName}｜已盤點 {s.found + s.missing} / {s.total} 筆
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="text-5xl font-black leading-none tabular-nums text-blue-700">{(s.completionRate * 100).toFixed(1)}%</div>
+            <div className="mt-1 text-sm font-bold text-slate-500">盤點完成率</div>
+          </div>
         </div>
-        <div className="mt-3 h-4 overflow-hidden rounded-full bg-slate-200" role="progressbar"
+        <div className="mt-4 h-5 overflow-hidden rounded-full border border-slate-300 bg-slate-100" role="progressbar"
           aria-valuenow={Math.round(s.completionRate * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="盤點完成率">
-          <div className="h-full rounded-full bg-green-500 transition-all"
+          <div className="h-full rounded-full bg-green-500 transition-all duration-500"
             style={{ width: `${Math.min(100, s.completionRate * 100)}%` }} />
         </div>
-        <label htmlFor="suffix-input" className="mt-5 block text-lg font-medium">請輸入財產編號後七碼</label>
+        <label htmlFor="suffix-input" className="mt-6 block text-lg font-bold">請輸入財產編號後七碼</label>
         <div className="mt-2 flex gap-2">
           <input
             id="suffix-input"
             ref={inputRef}
-            className="min-w-0 flex-1 rounded-xl border-2 border-slate-300 px-4 py-4 text-center text-4xl font-bold tracking-[0.3em] focus:border-blue-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-2xl border-[3px] border-slate-300 bg-slate-50 px-3 py-4 text-center text-4xl font-extrabold tabular-nums tracking-[0.18em] focus:border-blue-600 focus:bg-white focus:outline-none sm:text-5xl"
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="search"
@@ -647,30 +668,30 @@ function InventoryPage(props: {
             }}
             onKeyDown={(e) => { if (e.key === 'Enter') void search(); }}
           />
-          <button className={`${btn} min-h-16 shrink-0 px-5 text-xl`} onClick={() => void search()}>查詢</button>
+          <button className={`${btn} min-h-[76px] shrink-0 px-6 text-2xl font-extrabold`} onClick={() => void search()}>查詢</button>
         </div>
         {scanSupported && !scanning && (
-          <button className={`${btnGhost} mt-3 min-h-14 w-full text-lg`} onClick={() => void startScan()}>
+          <button className={`${btnGhost} mt-3 min-h-16 w-full border-blue-600 bg-blue-50 text-xl font-extrabold text-blue-700`} onClick={() => void startScan()}>
             📷 掃描條碼
           </button>
         )}
         {scanning && (
           <div className="mt-3">
-            <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-xl bg-black object-cover" />
+            <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-2xl border-[3px] border-slate-800 bg-black object-cover" />
             <p className="mt-2 text-center text-slate-600">將財產標籤條碼對準鏡頭，掃到後自動查詢後七碼。</p>
-            <button className={`${btnGhost} mt-2 min-h-14 w-full text-lg`} onClick={stopScan}>取消掃描</button>
+            <button className={`${btnGhost} mt-2 min-h-16 w-full text-xl`} onClick={stopScan}>取消掃描</button>
           </div>
         )}
-        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-2xl border-[3px] border-red-600 bg-red-50 px-4 py-3 text-lg font-bold text-red-700">{error}</p>}
       </section>
 
       {matches !== null && matches.length > 1 && !selected && (
         <section className={card}>
-          <h3 className="font-bold">有多筆財產後七碼相同，請確認正確項目：</h3>
+          <h3 className="text-lg font-extrabold">有多筆財產後七碼相同，請確認正確項目：</h3>
           <ul className="mt-3 space-y-2">
             {matches.map((a) => (
               <li key={a.id}>
-                <button className={`${btnGhost} min-h-14 w-full justify-start text-left text-lg`} onClick={() => setSelected(a)}>
+                <button className={`${btnGhost} min-h-16 w-full justify-start text-left text-lg`} onClick={() => setSelected(a)}>
                   {a.assetNumber}｜{a.itemName}｜原存放位置：{a.originalLocation || '（未填）'}
                 </button>
               </li>
@@ -680,30 +701,30 @@ function InventoryPage(props: {
       )}
 
       {selected && (
-        <section className={card}>
-          <h3 className="font-bold">財產資料</h3>
-          <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div><dt className="text-sm text-slate-500">完整財產編號</dt><dd className="text-lg font-medium">{selected.assetNumber}</dd></div>
-            <div><dt className="text-sm text-slate-500">內容物名稱</dt><dd className="text-lg font-medium">{selected.itemName}</dd></div>
-            <div><dt className="text-sm text-slate-500">使用期限</dt><dd>{selected.useUntil || '（未填）'}</dd></div>
-            <div><dt className="text-sm text-slate-500">原存放位置</dt><dd>{selected.originalLocation || '（未填）'}</dd></div>
+        <section className={exists ? card : cardAlert}>
+          <h3 className="text-lg font-extrabold">財產資料</h3>
+          <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div><dt className="text-sm font-bold text-slate-500">內容物名稱</dt><dd className="text-2xl font-extrabold leading-snug">{selected.itemName}</dd></div>
+            <div><dt className="text-sm font-bold text-slate-500">完整財產編號</dt><dd className="break-all text-xl font-bold tabular-nums">{selected.assetNumber}</dd></div>
+            <div><dt className="text-sm font-bold text-slate-500">使用期限</dt><dd className="font-medium">{selected.useUntil || '（未填）'}</dd></div>
+            <div><dt className="text-sm font-bold text-slate-500">原存放位置</dt><dd className="font-medium">{selected.originalLocation || '（未填）'}</dd></div>
           </dl>
           <div className="mt-5 space-y-5">
             <ExistsToggle value={exists} onChange={setExists} />
             {exists
               ? <LocationPicker label="目前實際存放位置" value={location} onChange={setLocation} />
-              : <p className="text-slate-500">將記錄為「已盤點但未找到」，不需選擇位置。</p>}
+              : <p className="rounded-xl border-2 border-red-600 bg-white px-4 py-3 text-lg font-bold text-red-700">✕ 將記錄為「已盤點但未找到」，不需選擇位置。</p>}
           </div>
           <div className="sticky bottom-20 mt-6 md:bottom-4">
-            <button className={`${btn} min-h-16 w-full text-2xl shadow-lg`} onClick={() => void save()}>儲存本次盤點</button>
+            <button className={`${exists ? btn : btnAlert} min-h-[72px] w-full text-2xl font-extrabold shadow-lg`} onClick={() => void save()}>儲存本次盤點</button>
           </div>
         </section>
       )}
 
       {notFoundSuffix && (
-        <section className={card}>
-          <p className="rounded-lg bg-amber-50 px-4 py-3 font-medium text-amber-800">
-            此財產編號不在目前個人保管清冊內，已列入不明財產登記。
+        <section className={cardWarn}>
+          <p className="rounded-xl bg-amber-600 px-4 py-3 text-lg font-extrabold text-white">
+            ⚠ 不明財產：此財產編號不在目前個人保管清冊內，已列入不明財產登記。
           </p>
           {uExisting && (
             <p className="mt-3 text-sm text-slate-600">
@@ -733,7 +754,7 @@ function InventoryPage(props: {
             </div>
           </div>
           <div className="sticky bottom-20 mt-6 md:bottom-4">
-            <button className={`${btn} min-h-16 w-full text-xl shadow-lg`} onClick={() => void saveUnknown()}>
+            <button className={`${btnWarn} min-h-[72px] w-full text-2xl font-extrabold shadow-lg`} onClick={() => void saveUnknown()}>
             {uExisting ? '更新不明財產登記' : '儲存不明財產登記'}
             </button>
           </div>
@@ -994,7 +1015,7 @@ function TransfersPage(props: {
         <datalist id="custodian-suggestions">
           {custodianSuggestions.map((v) => <option key={v} value={v} />)}
         </datalist>
-        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-2xl border-[3px] border-red-600 bg-red-50 px-4 py-3 text-lg font-bold text-red-700">{error}</p>}
         <button className={`${btn} mt-5 min-h-14 w-full text-xl`} onClick={() => void save()}>
           儲存異動
         </button>
@@ -1005,7 +1026,7 @@ function TransfersPage(props: {
           <h3 className="text-lg font-bold">異動列表（{monthTransfers.length} 筆）</h3>
           <label className="ml-auto flex items-center gap-2 text-sm text-slate-600">
             月份
-            <input aria-label="月份" type="month" className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-base"
+            <input aria-label="月份" type="month" className="min-h-11 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-base font-bold"
               value={month} onChange={(e) => setMonth(e.target.value || currentMonth)} />
           </label>
         </div>
@@ -1221,7 +1242,7 @@ function ResultsPage({ year, lists }: { year?: InventoryYear; lists: ReturnType<
         <div className="mb-4 flex flex-wrap gap-1">
           {LOCATIONS.map((l) => (
             <button key={l} onClick={() => setTab(l)}
-              className={`min-h-11 rounded-lg px-4 py-2 font-medium ${tab === l ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              className={`min-h-12 rounded-full border-2 px-4 py-2 font-bold ${tab === l ? 'border-blue-700 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'}`}>
               {l}（{LOCATION_LABELS[l]}）清冊（{lists.byLocation[l].length}）
             </button>
           ))}
@@ -1244,8 +1265,8 @@ function UnknownPage(props: {
 }) {
   if (!props.year) return <section className={card}><p>請先建立並選擇盤點年度。</p></section>;
   return (
-    <section className={card}>
-      <h2 className="mb-3 text-xl font-bold">不明財產清冊（{props.unknown.length} 筆）</h2>
+    <section className={props.unknown.length > 0 ? cardWarn : card}>
+      <h2 className="mb-3 text-xl font-extrabold text-amber-800">⚠ 不明財產清冊（{props.unknown.length} 筆）</h2>
       <p className="mb-3 text-sm text-slate-500">不在個人保管清冊內的財產，不納入盤點完成率。</p>
       {props.unknown.length === 0 ? <p className="text-slate-500">目前沒有資料。</p> : (
         <div className="overflow-x-auto">
@@ -1260,7 +1281,9 @@ function UnknownPage(props: {
                   <td className="px-3 py-2">{u.scannedSuffix}</td>
                   <td className="px-3 py-2">{u.itemName}</td>
                   <td className="px-3 py-2">{u.newLocation ?? ''}</td>
-                  <td className="px-3 py-2">{u.status === 'found' ? '存在' : '未找到'}</td>
+                  <td className="px-3 py-2">{u.status === 'found'
+                    ? <span className="rounded-full bg-green-100 px-2.5 py-1 font-bold text-green-800">✓ 存在</span>
+                    : <span className="rounded-full bg-red-600 px-2.5 py-1 font-bold text-white">✕ 未找到</span>}</td>
                   <td className="px-3 py-2">{u.note}</td>
                   <td className="px-3 py-2">{u.inventoriedAt.slice(0, 10)}</td>
                   <td className="px-3 py-2">
@@ -1355,7 +1378,7 @@ function DataPage(props: {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
           </label>
         </div>
-        {message && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{message}</p>}
+        {message && <p role="alert" className="mt-3 rounded-2xl border-[3px] border-red-600 bg-red-50 px-4 py-3 text-lg font-bold text-red-700">{message}</p>}
 
         {parsed && mapping && (
           <div className="mt-5 space-y-4">
@@ -1508,7 +1531,7 @@ function YearsPage(props: {
             onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} />
           <button className={`${btn} shrink-0`} onClick={() => void create()}>建立新年度</button>
         </div>
-        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-2xl border-[3px] border-red-600 bg-red-50 px-4 py-3 text-lg font-bold text-red-700">{error}</p>}
       </section>
 
       <section className={card}>
