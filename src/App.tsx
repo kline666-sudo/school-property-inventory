@@ -1082,7 +1082,7 @@ function TransfersPage(props: {
 const A42_SIZES = [
   { id: '50x30', w: 50, h: 30, qr: 20, namePt: 10, numberPt: 9.5, label: '50 × 30 mm（建議）' },
   { id: '50x40', w: 50, h: 40, qr: 22, namePt: 11, numberPt: 10, label: '50 × 40 mm' },
-  { id: '40x30', w: 40, h: 30, qr: 17, namePt: 9.5, numberPt: 9, label: '40 × 30 mm' },
+  { id: '40x30', w: 40, h: 30, qr: 17, namePt: 9.5, numberPt: 9, label: '40 × 30 mm（寫定預設）' },
   { id: '30x20', w: 30, h: 20, qr: 12, namePt: 7.5, numberPt: 7, label: '30 × 20 mm（小標籤）' },
 ] as const;
 // Phomemo A42：203 dpi，1 mm = 203/25.4 ≈ 7.992 px
@@ -1093,7 +1093,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qrSvgs, setQrSvgs] = useState<Record<string, string>>({});
   const [mode, setMode] = useState<'a42' | 'a4'>('a42');
-  const [sizeId, setSizeId] = useState<string>('50x30');
+  const [sizeId, setSizeId] = useState<string>('40x30'); // 寫定：使用者標籤紙 40×30mm，A42 直接輸出
   const [exporting, setExporting] = useState(false);
   const size = A42_SIZES.find((x) => x.id === sizeId) ?? A42_SIZES[0];
   const filtered = useMemo(() => {
@@ -1183,7 +1183,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
               </select>
             </label>
             <ul className="mt-2 list-disc pl-5">
-              <li><strong>Mac 列印：</strong>用 USB-C 線連接 A42（電腦端不能用系統藍牙當一般印表機），安裝 Labelife 軟體與 A42 驅動後，按下方「列印標籤」選 A42，紙張選 {size.w}×{size.h}mm、邊界無、縮放 100%；或「匯出 PNG」後在 Labelife 匯入圖片批次列印。</li>
+              <li><strong>Mac 列印：</strong>用 USB-C 線連接 A42（電腦端不能用系統藍牙當一般印表機），安裝 Labelife 軟體與 A42 驅動後，按下方「列印標籤」選 A42，紙張已寫定 {size.w}×{size.h}mm、邊界無、縮放 100%（Chrome 首次需手選 A42，之後會記住）；或「匯出 PNG」後在 Labelife 匯入圖片批次列印。</li>
               <li><strong>手機／平板：</strong>藍牙連接後用 Phomemo／Labelife App，匯入下方匯出的 PNG（203 dpi 實際像素）列印。</li>
               <li><strong>存成 PDF：</strong>按「列印標籤」在列印視窗選「另存為 PDF」，每張標籤一頁（{size.w}×{size.h}mm），可再匯入 Labelife。</li>
             </ul>
@@ -1196,7 +1196,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
           <button className={btnGhost} onClick={() => setSelected(new Set())}>清除勾選</button>
-          <button className={btn} disabled={chosen.length === 0} onClick={() => window.print()}>列印標籤（已選 {chosen.length} 張）</button>
+          <button className={btn} disabled={chosen.length === 0} onClick={() => window.print()}>直接列印至 A42（40×30，已選 {chosen.length} 張）</button>
           {mode === 'a42' && (
             <button className={btnGhost} disabled={chosen.length === 0 || exporting} onClick={() => void exportPngs()}>
               {exporting ? '匯出中…' : `匯出 PNG 供 Labelife（${chosen.length} 張）`}

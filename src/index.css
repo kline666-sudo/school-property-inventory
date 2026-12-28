@@ -157,7 +157,8 @@ button {
 }
 .label-a42__number { font-family: ui-monospace, monospace; margin-top: 1mm; font-weight: 700; word-break: break-all; }
 @media print {
-  .label-sheet--a42 { gap: 0; }
-  .label-a42 { border: none; border-radius: 0; page-break-inside: avoid; page-break-after: always; }
-  .label-a42:last-child { page-break-after: auto; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .label-sheet--a42 { display: block !important; position: static !important; gap: 0; margin: 0; padding: 0; }
+  .label-a42 { border: none; border-radius: 0; margin: 0; page-break-inside: avoid; break-inside: avoid; page-break-after: always; break-after: page; }
+  .label-a42:last-child { page-break-after: auto; break-after: auto; }
 }
