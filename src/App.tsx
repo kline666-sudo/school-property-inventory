@@ -1077,12 +1077,13 @@ function TransfersPage(props: {
   );
 }
 
-// qr：QR 邊長 mm（在保留名稱＋編號文字寬的前提下放到最大）；namePt/numberPt：名稱/編號字級
+// 熱感應安全版：QR 與文字縮小，四邊留 2.5mm 安全邊距，避免印不下/截斷（A4 維持放大版）
+// qr：QR 邊長 mm；namePt/numberPt：名稱/編號字級
 const A42_SIZES = [
-  { id: '50x30', w: 50, h: 30, qr: 27, namePt: 13, numberPt: 12, label: '50 × 30 mm（建議）' },
-  { id: '50x40', w: 50, h: 40, qr: 30, namePt: 14, numberPt: 13, label: '50 × 40 mm' },
-  { id: '40x30', w: 40, h: 30, qr: 20, namePt: 12, numberPt: 11, label: '40 × 30 mm' },
-  { id: '30x20', w: 30, h: 20, qr: 16, namePt: 9, numberPt: 8.5, label: '30 × 20 mm（小標籤）' },
+  { id: '50x30', w: 50, h: 30, qr: 20, namePt: 10, numberPt: 9.5, label: '50 × 30 mm（建議）' },
+  { id: '50x40', w: 50, h: 40, qr: 22, namePt: 11, numberPt: 10, label: '50 × 40 mm' },
+  { id: '40x30', w: 40, h: 30, qr: 17, namePt: 9.5, numberPt: 9, label: '40 × 30 mm' },
+  { id: '30x20', w: 30, h: 20, qr: 12, namePt: 7.5, numberPt: 7, label: '30 × 20 mm（小標籤）' },
 ] as const;
 // Phomemo A42：203 dpi，1 mm = 203/25.4 ≈ 7.992 px
 const mmToPx203 = (mm: number) => Math.round((mm / 25.4) * 203);
@@ -1129,14 +1130,14 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         const ctx = canvas.getContext('2d'); if (!ctx) continue;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
-        const pad = mmToPx203(1); const qrSize = mmToPx203(size.qr);
+        const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
         const qrCanvas = document.createElement('canvas');
         await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
         ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
-        const tx = pad + qrSize + mmToPx203(1.5); const tw = W - tx - pad;
+        const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
         const fs = (pt: number) => Math.round((pt / 72) * 203);
         let y = pad;
-        ctx.font = `${fs(size.h >= 30 ? 8 : 7)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 8 : 7) + 4;
+        ctx.font = `${fs(size.h >= 30 ? 7 : 6)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 7 : 6) + 4;
         ctx.font = `bold ${fs(size.namePt)}px sans-serif`;
         // 名稱逐字換行（最多 3 行，且不侵入編號區）
         const nameLineH = fs(size.namePt) + 3;
@@ -1175,7 +1176,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         </div>
         {mode === 'a42' ? (
           <div className="mb-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed">
-            <p><strong>Phomemo A42</strong>：直接熱感應（免墨水）、203 dpi、標籤寬度 20–50mm。最大寬 50mm，放不下 4×6 吋物流面單。</p>
+            <p><strong>Phomemo A42</strong>：直接熱感應（免墨水）、203 dpi、標籤寬度 20–50mm。最大寬 50mm，放不下 4×6 吋物流面單。熱感應版 QR 與文字已縮小、四邊留 2.5mm 安全邊距，避免印不下或截斷。</p>
             <label className="mt-2 block font-bold">標籤尺寸
               <select aria-label="A42 標籤尺寸" className={`${input} mt-1`} value={sizeId} onChange={(e) => setSizeId(e.target.value)}>
                 {A42_SIZES.map((x) => <option key={x.id} value={x.id}>{x.label}（{mmToPx203(x.w)} × {mmToPx203(x.h)} px @203dpi）</option>)}

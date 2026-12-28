@@ -145,7 +145,7 @@ button {
 /* ===== Phomemo A42 熱感應標籤（寬 ≤50mm，203dpi） ===== */
 .label-sheet--a42 { grid-template-columns: 1fr; justify-items: center; }
 .label-a42 {
-  display: flex; align-items: center; gap: 1.5mm; padding: 1mm;
+  display: flex; align-items: center; gap: 2mm; padding: 2.5mm; /* 安全邊距，防熱感應印不下/截斷 */
   border: 1px dashed #cbd5e1; border-radius: 2mm;
   background: #fff; color: #000; overflow: hidden; box-sizing: border-box;
 }
