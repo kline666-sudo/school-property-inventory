@@ -1082,7 +1082,7 @@ function TransfersPage(props: {
 const A42_SIZES = [
   { id: '50x30', w: 50, h: 30, qr: 20, namePt: 10, numberPt: 9.5, label: '50 × 30 mm（建議）' },
   { id: '50x40', w: 50, h: 40, qr: 22, namePt: 11, numberPt: 10, label: '50 × 40 mm' },
-  { id: '40x30', w: 40, h: 30, qr: 17, namePt: 9.5, numberPt: 9, label: '40 × 30 mm（寫定預設）' },
+  { id: '40x30', w: 40, h: 30, qr: 20, namePt: 9.5, numberPt: 9, label: '40 × 30 mm（寫定預設）' },
   { id: '30x20', w: 30, h: 20, qr: 12, namePt: 7.5, numberPt: 7, label: '30 × 20 mm（小標籤）' },
 ] as const;
 // Phomemo A42：203 dpi，1 mm = 203/25.4 ≈ 7.992 px
@@ -1108,7 +1108,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     void (async () => {
       const next: Record<string, string> = {};
       for (const a of chosen) {
-        next[a.id] = await QRCode.toString(a.assetNumber, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' });
+        next[a.id] = await QRCode.toString(a.assetNumber.slice(-7), { type: 'svg', margin: 1, errorCorrectionLevel: 'L' });
       }
       if (!cancelled) setQrSvgs(next);
     })();
@@ -1130,7 +1130,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
       ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
       const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
       const qrCanvas = document.createElement('canvas');
-      await QRCode.toCanvas(qrCanvas, a.assetNumber, { width: qrSize, margin: 1, errorCorrectionLevel: 'L' });
+      await QRCode.toCanvas(qrCanvas, a.assetNumber.slice(-7), { width: qrSize, margin: 1, errorCorrectionLevel: 'L' });
       ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
       const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
       const fs = (pt: number) => Math.round((pt / 72) * 203);
@@ -1216,7 +1216,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         ) : (
           <p className="mb-3 text-sm text-slate-500">用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。列印時選 A4、邊界「無」或最小、縮放 100%。</p>
         )}
-        <p className="mb-3 text-sm text-slate-500">QR code 只含財產編號（圖案簡化、好掃），名稱印在旁邊，勾選財產後預覽於下方。</p>
+        <p className="mb-3 text-sm text-slate-500">QR code 只含編號後七碼（最簡、好掃），完整編號與名稱印在旁邊，勾選財產後預覽於下方。</p>
         <input className={input} placeholder="搜尋編號、名稱或位置" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
