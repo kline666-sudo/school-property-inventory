@@ -1108,7 +1108,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     void (async () => {
       const next: Record<string, string> = {};
       for (const a of chosen) {
-        next[a.id] = await QRCode.toString(`${a.itemName}\n${a.assetNumber}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+        next[a.id] = await QRCode.toString(a.assetNumber, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' });
       }
       if (!cancelled) setQrSvgs(next);
     })();
@@ -1130,7 +1130,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
       ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
       const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
       const qrCanvas = document.createElement('canvas');
-      await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
+      await QRCode.toCanvas(qrCanvas, a.assetNumber, { width: qrSize, margin: 1, errorCorrectionLevel: 'L' });
       ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
       const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
       const fs = (pt: number) => Math.round((pt / 72) * 203);
@@ -1216,7 +1216,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         ) : (
           <p className="mb-3 text-sm text-slate-500">用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。列印時選 A4、邊界「無」或最小、縮放 100%。</p>
         )}
-        <p className="mb-3 text-sm text-slate-500">QR code 內容為財產名稱＋財產編號，勾選財產後預覽於下方。</p>
+        <p className="mb-3 text-sm text-slate-500">QR code 只含財產編號（圖案簡化、好掃），名稱印在旁邊，勾選財產後預覽於下方。</p>
         <input className={input} placeholder="搜尋編號、名稱或位置" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
