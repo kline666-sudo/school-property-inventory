@@ -96,7 +96,7 @@ button {
   display: flex;
   align-items: center;
   gap: 2mm;
-  padding: 2mm;
+  padding: 1mm 2mm;
   border: 1px dashed #cbd5e1;
   border-radius: 2mm;
   background: #fff;
@@ -105,14 +105,14 @@ button {
   box-sizing: border-box;
 }
 .label-3x7__qr {
-  flex: 0 0 24mm;
+  flex: 0 0 26mm;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .label-3x7__qr svg {
-  width: 22mm;
-  height: 22mm;
+  width: 26mm;
+  height: 26mm;
   display: block;
   shape-rendering: crispEdges; /* 讓黑白色塊邊緣銳利，減少列印暈邊 */
 }
@@ -122,10 +122,10 @@ button {
 }
 .label-3x7__school { font-size: 9pt; color: #475569; }
 .label-3x7__name {
-  font-size: 12pt; font-weight: 700; line-height: 1.25;
+  font-size: 14pt; font-weight: 700; line-height: 1.25;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.label-3x7__number { font-family: ui-monospace, monospace; font-size: 11pt; font-weight: 700; word-break: break-all; }
+.label-3x7__number { font-family: ui-monospace, monospace; font-size: 13pt; font-weight: 700; word-break: break-all; }
 .label-3x7__loc {
   font-size: 9pt; color: #475569;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -145,17 +145,17 @@ button {
 /* ===== Phomemo A42 熱感應標籤（寬 ≤50mm，203dpi） ===== */
 .label-sheet--a42 { grid-template-columns: 1fr; justify-items: center; }
 .label-a42 {
-  display: flex; align-items: center; gap: 2mm; padding: 2mm;
+  display: flex; align-items: center; gap: 1.5mm; padding: 1mm;
   border: 1px dashed #cbd5e1; border-radius: 2mm;
   background: #fff; color: #000; overflow: hidden; box-sizing: border-box;
 }
 .label-a42__qr { flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-.label-a42__qr svg { width: 100%; height: auto; display: block; shape-rendering: crispEdges; }
+.label-a42__qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 .label-a42__name {
-  font-size: 11pt; font-weight: 700; line-height: 1.25;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-weight: 700; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.label-a42__number { font-family: ui-monospace, monospace; font-size: 10pt; font-weight: 700; word-break: break-all; }
+.label-a42__number { font-family: ui-monospace, monospace; margin-top: 1mm; font-weight: 700; word-break: break-all; }
 @media print {
   .label-sheet--a42 { gap: 0; }
   .label-a42 { border: none; border-radius: 0; page-break-inside: avoid; page-break-after: always; }

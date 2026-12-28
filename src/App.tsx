@@ -1077,11 +1077,12 @@ function TransfersPage(props: {
   );
 }
 
+// qr：QR 邊長 mm（在保留名稱＋編號文字寬的前提下放到最大）；namePt/numberPt：名稱/編號字級
 const A42_SIZES = [
-  { id: '50x30', w: 50, h: 30, label: '50 × 30 mm（建議）' },
-  { id: '50x40', w: 50, h: 40, label: '50 × 40 mm' },
-  { id: '40x30', w: 40, h: 30, label: '40 × 30 mm' },
-  { id: '30x20', w: 30, h: 20, label: '30 × 20 mm（小標籤）' },
+  { id: '50x30', w: 50, h: 30, qr: 27, namePt: 13, numberPt: 12, label: '50 × 30 mm（建議）' },
+  { id: '50x40', w: 50, h: 40, qr: 30, namePt: 14, numberPt: 13, label: '50 × 40 mm' },
+  { id: '40x30', w: 40, h: 30, qr: 20, namePt: 12, numberPt: 11, label: '40 × 30 mm' },
+  { id: '30x20', w: 30, h: 20, qr: 16, namePt: 9, numberPt: 8.5, label: '30 × 20 mm（小標籤）' },
 ] as const;
 // Phomemo A42：203 dpi，1 mm = 203/25.4 ≈ 7.992 px
 const mmToPx203 = (mm: number) => Math.round((mm / 25.4) * 203);
@@ -1128,24 +1129,27 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         const ctx = canvas.getContext('2d'); if (!ctx) continue;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
-        const pad = mmToPx203(2); const qrSize = H - pad * 2;
+        const pad = mmToPx203(1); const qrSize = mmToPx203(size.qr);
         const qrCanvas = document.createElement('canvas');
         await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
-        ctx.drawImage(qrCanvas, pad, pad, qrSize, qrSize);
-        const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
+        ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
+        const tx = pad + qrSize + mmToPx203(1.5); const tw = W - tx - pad;
         const fs = (pt: number) => Math.round((pt / 72) * 203);
         let y = pad;
-        ctx.font = `${fs(8)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(8) + 4;
-        ctx.font = `bold ${fs(size.h >= 30 ? 11 : 9)}px sans-serif`;
-        // 名稱最多兩行
-        let line = ''; let lines = 0;
+        ctx.font = `${fs(size.h >= 30 ? 8 : 7)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 8 : 7) + 4;
+        ctx.font = `bold ${fs(size.namePt)}px sans-serif`;
+        // 名稱逐字換行（最多 3 行，且不侵入編號區）
+        const nameLineH = fs(size.namePt) + 3;
+        const numberY = H - pad - fs(size.numberPt);
+        let line = '';
         for (const ch of a.itemName) {
-          if (ctx.measureText(line + ch).width > tw && line) { ctx.fillText(line, tx, y, tw); y += fs(11) + 2; line = ch; lines++; if (lines >= 1) break; }
-          else line += ch;
+          if (ctx.measureText(line + ch).width > tw && line) {
+            if (y + nameLineH > numberY - 4) break;
+            ctx.fillText(line, tx, y, tw); y += nameLineH; line = ch;
+          } else line += ch;
         }
-        ctx.fillText(line, tx, y, tw); y += fs(11) + 4;
-        ctx.font = `bold ${fs(10)}px monospace`; ctx.fillText(a.assetNumber, tx, y, tw); y += fs(10) + 4;
-        ctx.font = `${fs(8)}px sans-serif`; ctx.fillText(a.originalLocation, tx, y, tw);
+        if (line && y + fs(size.namePt) <= numberY - 2) ctx.fillText(line, tx, y, tw);
+        ctx.font = `bold ${fs(size.numberPt)}px monospace`; ctx.fillText(a.assetNumber, tx, numberY, tw);
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
         if (!blob) continue;
         const url = URL.createObjectURL(blob);
@@ -1215,12 +1219,11 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
       <div className={mode === 'a42' ? 'label-sheet label-sheet--a42' : 'label-sheet'} aria-label="標籤預覽">
         {chosen.map((a) => mode === 'a42' ? (
           <div className="label-a42" key={a.id} style={{ width: `${size.w}mm`, height: `${size.h}mm` }}>
-            <div className="label-a42__qr" style={{ flexBasis: `${size.h - 4}mm` }} dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
+            <div className="label-a42__qr" style={{ width: `${size.qr}mm`, height: `${size.qr}mm` }} dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
             <div className="label-3x7__meta">
               <div className="label-3x7__school">日南國小</div>
-              <div className="label-a42__name">{a.itemName}</div>
-              <div className="label-a42__number">{a.assetNumber}</div>
-              <div className="label-3x7__loc">{a.originalLocation}</div>
+              <div className="label-a42__name" style={{ fontSize: `${size.namePt}pt` }}>{a.itemName}</div>
+              <div className="label-a42__number" style={{ fontSize: `${size.numberPt}pt` }}>{a.assetNumber}</div>
             </div>
           </div>
         ) : (
