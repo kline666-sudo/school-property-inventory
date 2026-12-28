@@ -1077,10 +1077,23 @@ function TransfersPage(props: {
   );
 }
 
+const A42_SIZES = [
+  { id: '50x30', w: 50, h: 30, label: '50 × 30 mm（建議）' },
+  { id: '50x40', w: 50, h: 40, label: '50 × 40 mm' },
+  { id: '40x30', w: 40, h: 30, label: '40 × 30 mm' },
+  { id: '30x20', w: 30, h: 20, label: '30 × 20 mm（小標籤）' },
+] as const;
+// Phomemo A42：203 dpi，1 mm = 203/25.4 ≈ 7.992 px
+const mmToPx203 = (mm: number) => Math.round((mm / 25.4) * 203);
+
 function LabelsPage({ assets }: { assets: Asset[] }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qrSvgs, setQrSvgs] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<'a42' | 'a4'>('a42');
+  const [sizeId, setSizeId] = useState<string>('50x30');
+  const [exporting, setExporting] = useState(false);
+  const size = A42_SIZES.find((x) => x.id === sizeId) ?? A42_SIZES[0];
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return assets;
@@ -1092,7 +1105,6 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     void (async () => {
       const next: Record<string, string> = {};
       for (const a of chosen) {
-        // QR 內容：財產名稱＋財產編號（掃碼盤點用）
         next[a.id] = await QRCode.toString(`${a.itemName}\n${a.assetNumber}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
       }
       if (!cancelled) setQrSvgs(next);
@@ -1104,16 +1116,87 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+
+  // 批次匯出 PNG（203 dpi 實際像素，一張標籤一個檔，供 Labelife 匯入）
+  const exportPngs = async () => {
+    setExporting(true);
+    try {
+      const W = mmToPx203(size.w); const H = mmToPx203(size.h);
+      for (const a of chosen) {
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d'); if (!ctx) continue;
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
+        const pad = mmToPx203(2); const qrSize = H - pad * 2;
+        const qrCanvas = document.createElement('canvas');
+        await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
+        ctx.drawImage(qrCanvas, pad, pad, qrSize, qrSize);
+        const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
+        const fs = (pt: number) => Math.round((pt / 72) * 203);
+        let y = pad;
+        ctx.font = `${fs(8)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(8) + 4;
+        ctx.font = `bold ${fs(size.h >= 30 ? 11 : 9)}px sans-serif`;
+        // 名稱最多兩行
+        let line = ''; let lines = 0;
+        for (const ch of a.itemName) {
+          if (ctx.measureText(line + ch).width > tw && line) { ctx.fillText(line, tx, y, tw); y += fs(11) + 2; line = ch; lines++; if (lines >= 1) break; }
+          else line += ch;
+        }
+        ctx.fillText(line, tx, y, tw); y += fs(11) + 4;
+        ctx.font = `bold ${fs(10)}px monospace`; ctx.fillText(a.assetNumber, tx, y, tw); y += fs(10) + 4;
+        ctx.font = `${fs(8)}px sans-serif`; ctx.fillText(a.originalLocation, tx, y, tw);
+        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+        if (!blob) continue;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = `label-${a.assetNumber}-${size.w}x${size.h}mm-203dpi.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    } finally { setExporting(false); }
+  };
+
   return (
     <section className={card}>
+      {mode === 'a42' && (
+        <style>{`@media print { @page { size: ${size.w}mm ${size.h}mm; margin: 0; } }`}</style>
+      )}
       <div className="label-print-hide">
-        <h2 className="mb-1 text-xl font-bold">財產標籤列印（3×7cm）</h2>
-        <p className="mb-3 text-sm text-slate-500">勾選財產後按「列印標籤」，用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。QR code 內容為財產名稱＋財產編號。列印時請選 A4、邊界「無」或最小、縮放 100%。</p>
+        <h2 className="mb-1 text-xl font-bold">財產標籤列印</h2>
+        <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="輸出設備">
+          <button className={mode === 'a42' ? btn : btnGhost} onClick={() => setMode('a42')}>Phomemo A42 熱感應標籤機</button>
+          <button className={mode === 'a4' ? btn : btnGhost} onClick={() => setMode('a4')}>A4 標籤貼紙（3×7cm）</button>
+        </div>
+        {mode === 'a42' ? (
+          <div className="mb-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed">
+            <p><strong>Phomemo A42</strong>：直接熱感應（免墨水）、203 dpi、標籤寬度 20–50mm。最大寬 50mm，放不下 4×6 吋物流面單。</p>
+            <label className="mt-2 block font-bold">標籤尺寸
+              <select aria-label="A42 標籤尺寸" className={`${input} mt-1`} value={sizeId} onChange={(e) => setSizeId(e.target.value)}>
+                {A42_SIZES.map((x) => <option key={x.id} value={x.id}>{x.label}（{mmToPx203(x.w)} × {mmToPx203(x.h)} px @203dpi）</option>)}
+              </select>
+            </label>
+            <ul className="mt-2 list-disc pl-5">
+              <li><strong>Mac 列印：</strong>用 USB-C 線連接 A42（電腦端不能用系統藍牙當一般印表機），安裝 Labelife 軟體與 A42 驅動後，按下方「列印標籤」選 A42，紙張選 {size.w}×{size.h}mm、邊界無、縮放 100%；或「匯出 PNG」後在 Labelife 匯入圖片批次列印。</li>
+              <li><strong>手機／平板：</strong>藍牙連接後用 Phomemo／Labelife App，匯入下方匯出的 PNG（203 dpi 實際像素）列印。</li>
+              <li><strong>存成 PDF：</strong>按「列印標籤」在列印視窗選「另存為 PDF」，每張標籤一頁（{size.w}×{size.h}mm），可再匯入 Labelife。</li>
+            </ul>
+          </div>
+        ) : (
+          <p className="mb-3 text-sm text-slate-500">用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。列印時選 A4、邊界「無」或最小、縮放 100%。</p>
+        )}
+        <p className="mb-3 text-sm text-slate-500">QR code 內容為財產名稱＋財產編號，勾選財產後預覽於下方。</p>
         <input className={input} placeholder="搜尋編號、名稱或位置" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
           <button className={btnGhost} onClick={() => setSelected(new Set())}>清除勾選</button>
           <button className={btn} disabled={chosen.length === 0} onClick={() => window.print()}>列印標籤（已選 {chosen.length} 張）</button>
+          {mode === 'a42' && (
+            <button className={btnGhost} disabled={chosen.length === 0 || exporting} onClick={() => void exportPngs()}>
+              {exporting ? '匯出中…' : `匯出 PNG 供 Labelife（${chosen.length} 張）`}
+            </button>
+          )}
         </div>
         <ul className="mb-4 max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
           {filtered.map((a) => (
@@ -1129,8 +1212,18 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
           {filtered.length === 0 && <li className="px-3 py-4 text-slate-500">查無財產（請先於資料管理匯入清冊）。</li>}
         </ul>
       </div>
-      <div className="label-sheet" aria-label="標籤預覽">
-        {chosen.map((a) => (
+      <div className={mode === 'a42' ? 'label-sheet label-sheet--a42' : 'label-sheet'} aria-label="標籤預覽">
+        {chosen.map((a) => mode === 'a42' ? (
+          <div className="label-a42" key={a.id} style={{ width: `${size.w}mm`, height: `${size.h}mm` }}>
+            <div className="label-a42__qr" style={{ flexBasis: `${size.h - 4}mm` }} dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
+            <div className="label-3x7__meta">
+              <div className="label-3x7__school">日南國小</div>
+              <div className="label-a42__name">{a.itemName}</div>
+              <div className="label-a42__number">{a.assetNumber}</div>
+              <div className="label-3x7__loc">{a.originalLocation}</div>
+            </div>
+          </div>
+        ) : (
           <div className="label-3x7" key={a.id}>
             <div className="label-3x7__qr" dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
             <div className="label-3x7__meta">

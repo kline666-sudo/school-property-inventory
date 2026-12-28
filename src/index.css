@@ -141,3 +141,23 @@ button {
   .label-3x7 { border: none; page-break-inside: avoid; }
   .label-print-hide { display: none; }
 }
+
+/* ===== Phomemo A42 熱感應標籤（寬 ≤50mm，203dpi） ===== */
+.label-sheet--a42 { grid-template-columns: 1fr; justify-items: center; }
+.label-a42 {
+  display: flex; align-items: center; gap: 2mm; padding: 2mm;
+  border: 1px dashed #cbd5e1; border-radius: 2mm;
+  background: #fff; color: #000; overflow: hidden; box-sizing: border-box;
+}
+.label-a42__qr { flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.label-a42__qr svg { width: 100%; height: auto; display: block; shape-rendering: crispEdges; }
+.label-a42__name {
+  font-size: 11pt; font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.label-a42__number { font-family: ui-monospace, monospace; font-size: 10pt; font-weight: 700; word-break: break-all; }
+@media print {
+  .label-sheet--a42 { gap: 0; }
+  .label-a42 { border: none; border-radius: 0; page-break-inside: avoid; page-break-after: always; }
+  .label-a42:last-child { page-break-after: auto; }
+}
