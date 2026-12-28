@@ -1095,6 +1095,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
   const [mode, setMode] = useState<'a42' | 'a4'>('a42');
   const [sizeId, setSizeId] = useState<string>('40x30'); // 寫定：使用者標籤紙 40×30mm，A42 直接輸出
   const [exporting, setExporting] = useState(false);
+  const [labelPngs, setLabelPngs] = useState<Record<string,string>>({});
   const size = A42_SIZES.find((x) => x.id === sizeId) ?? A42_SIZES[0];
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1119,38 +1120,53 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     return next;
   });
 
-  // 批次匯出 PNG（203 dpi 實際像素，一張標籤一個檔，供 Labelife 匯入）
+  // A42 直接列印：先把標籤畫成 203dpi 黑白 PNG 再送印，避免 SVG/文字在驅動端變空白
+  const makeLabelCanvas = async (a: Asset) => {
+    const W = mmToPx203(size.w); const H = mmToPx203(size.h);
+    const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d'); if (!ctx) return null;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
+      const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
+      const qrCanvas = document.createElement('canvas');
+      await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
+      ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
+      const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
+      const fs = (pt: number) => Math.round((pt / 72) * 203);
+      let y = pad;
+      ctx.font = `${fs(size.h >= 30 ? 7 : 6)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 7 : 6) + 4;
+      ctx.font = `bold ${fs(size.namePt)}px sans-serif`;
+      // 名稱逐字換行（最多 3 行，且不侵入編號區）
+      const nameLineH = fs(size.namePt) + 3;
+      const numberY = H - pad - fs(size.numberPt);
+      let line = '';
+      for (const ch of a.itemName) {
+      if (ctx.measureText(line + ch).width > tw && line) {
+      if (y + nameLineH > numberY - 4) break;
+      ctx.fillText(line, tx, y, tw); y += nameLineH; line = ch;
+      } else line += ch;
+      }
+      if (line && y + fs(size.namePt) <= numberY - 2) ctx.fillText(line, tx, y, tw);
+      ctx.font = `bold ${fs(size.numberPt)}px monospace`; ctx.fillText(a.assetNumber, tx, numberY, tw);
+      return canvas;
+  };
+  useEffect(() => {
+    if (mode !== 'a42') return;
+    let cancelled = false;
+    void (async () => {
+      const next: Record<string,string> = {};
+      for (const a of chosen) { const c = await makeLabelCanvas(a); if (c) next[a.id] = c.toDataURL('image/png'); }
+      if (!cancelled) setLabelPngs(next);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen, sizeId, mode]);
   const exportPngs = async () => {
     setExporting(true);
     try {
-      const W = mmToPx203(size.w); const H = mmToPx203(size.h);
       for (const a of chosen) {
-        const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
-        const ctx = canvas.getContext('2d'); if (!ctx) continue;
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
-        const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
-        const qrCanvas = document.createElement('canvas');
-        await QRCode.toCanvas(qrCanvas, `${a.itemName}\n${a.assetNumber}`, { width: qrSize, margin: 0, errorCorrectionLevel: 'M' });
-        ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
-        const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
-        const fs = (pt: number) => Math.round((pt / 72) * 203);
-        let y = pad;
-        ctx.font = `${fs(size.h >= 30 ? 7 : 6)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 7 : 6) + 4;
-        ctx.font = `bold ${fs(size.namePt)}px sans-serif`;
-        // 名稱逐字換行（最多 3 行，且不侵入編號區）
-        const nameLineH = fs(size.namePt) + 3;
-        const numberY = H - pad - fs(size.numberPt);
-        let line = '';
-        for (const ch of a.itemName) {
-          if (ctx.measureText(line + ch).width > tw && line) {
-            if (y + nameLineH > numberY - 4) break;
-            ctx.fillText(line, tx, y, tw); y += nameLineH; line = ch;
-          } else line += ch;
-        }
-        if (line && y + fs(size.namePt) <= numberY - 2) ctx.fillText(line, tx, y, tw);
-        ctx.font = `bold ${fs(size.numberPt)}px monospace`; ctx.fillText(a.assetNumber, tx, numberY, tw);
+        const canvas = await makeLabelCanvas(a); if (!canvas) continue;
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
         if (!blob) continue;
         const url = URL.createObjectURL(blob);
@@ -1220,12 +1236,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
       <div className={mode === 'a42' ? 'label-sheet label-sheet--a42' : 'label-sheet'} aria-label="標籤預覽">
         {chosen.map((a) => mode === 'a42' ? (
           <div className="label-a42" key={a.id} style={{ width: `${size.w}mm`, height: `${size.h}mm` }}>
-            <div className="label-a42__qr" style={{ width: `${size.qr}mm`, height: `${size.qr}mm` }} dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
-            <div className="label-3x7__meta">
-              <div className="label-3x7__school">日南國小</div>
-              <div className="label-a42__name" style={{ fontSize: `${size.namePt}pt` }}>{a.itemName}</div>
-              <div className="label-a42__number" style={{ fontSize: `${size.numberPt}pt` }}>{a.assetNumber}</div>
-            </div>
+            {labelPngs[a.id] ? <img alt={`${a.itemName} ${a.assetNumber}`} src={labelPngs[a.id]} style={{ width: `${size.w}mm`, height: `${size.h}mm`, display: 'block' }} /> : <span>產生標籤圖…</span>}
           </div>
         ) : (
           <div className="label-3x7" key={a.id}>
