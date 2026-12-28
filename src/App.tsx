@@ -1179,6 +1179,15 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
     } finally { setExporting(false); }
   };
 
+  const printLabels = () => {
+    if (mode !== 'a42') { window.print(); return; }
+    const w = window.open('', '_blank');
+    if (!w) { window.print(); return; }
+    const imgs = chosen.map((a) => labelPngs[a.id] ? `<div class="p"><img src="${labelPngs[a.id]}"></div>` : '').join('');
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>A42 40x30</title><style>@page{size:${size.w}mm ${size.h}mm;margin:0}html,body{margin:0;padding:0}.p{width:${size.w}mm;height:${size.h}mm;page-break-after:always;overflow:hidden}.p:last-child{page-break-after:auto}img{width:${size.w}mm;height:${size.h}mm;display:block}</style></head><body>${imgs}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+    w.document.close();
+  };
+
   return (
     <section className={card}>
       {mode === 'a42' && (
@@ -1212,7 +1221,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
           <button className={btnGhost} onClick={() => setSelected(new Set())}>清除勾選</button>
-          <button className={btn} disabled={chosen.length === 0} onClick={() => window.print()}>直接列印至 A42（40×30，已選 {chosen.length} 張）</button>
+          <button className={btn} disabled={chosen.length === 0} onClick={printLabels}>直接列印至 A42（40×30，已選 {chosen.length} 張）</button>
           {mode === 'a42' && (
             <button className={btnGhost} disabled={chosen.length === 0 || exporting} onClick={() => void exportPngs()}>
               {exporting ? '匯出中…' : `匯出 PNG 供 Labelife（${chosen.length} 張）`}
