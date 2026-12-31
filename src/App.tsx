@@ -1128,27 +1128,33 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
       const ctx = canvas.getContext('2d'); if (!ctx) return null;
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
-      const pad = mmToPx203(2.5); const qrSize = mmToPx203(size.qr); // pad=安全邊距
+      // 新排版：QR 左側、後七碼 18 號字在 QR 下方、文字 14 號在右側。
+      // A42 40×30 放不下原字級，依 40×30 基準等比縮放：文字約 10pt、編號約 13.5pt（仍大於文字）。
+      const scale = Math.min(W / 320, H / 240);
+      const pad = Math.round(14 * scale);
+      const qrSize = Math.round(138 * scale);
       const qrCanvas = document.createElement('canvas');
       await QRCode.toCanvas(qrCanvas, a.assetNumber.slice(-7), { width: qrSize, margin: 1, errorCorrectionLevel: 'L' });
-      ctx.drawImage(qrCanvas, pad, Math.round((H - qrSize) / 2), qrSize, qrSize);
-      const tx = pad + qrSize + mmToPx203(2); const tw = W - tx - pad;
-      const fs = (pt: number) => Math.round((pt / 72) * 203);
+      ctx.drawImage(qrCanvas, pad, pad, qrSize, qrSize);
+      const numberPx = Math.round(38 * scale); // 40×30 時約 13.5pt
+      ctx.font = `bold ${numberPx}px monospace`; ctx.textAlign = 'center';
+      ctx.fillText(a.assetNumber.slice(-7), pad + qrSize / 2, pad + qrSize + Math.round(6 * scale), qrSize + Math.round(16 * scale));
+      ctx.textAlign = 'left';
+      const tx = pad + qrSize + Math.round(14 * scale); const tw = W - tx - pad;
+      const textPx = Math.round(28 * scale); // 40×30 時約 10pt
+      const lineH = textPx + Math.round(6 * scale);
       let y = pad;
-      ctx.font = `${fs(size.h >= 30 ? 7 : 6)}px sans-serif`; ctx.fillText('日南國小', tx, y, tw); y += fs(size.h >= 30 ? 7 : 6) + 4;
-      ctx.font = `bold ${fs(size.namePt)}px sans-serif`;
-      // 名稱逐字換行（最多 3 行，且不侵入編號區）
-      const nameLineH = fs(size.namePt) + 3;
-      const numberY = H - pad - fs(size.numberPt);
+      ctx.font = `${textPx}px sans-serif`;
+      ctx.fillText('日南國小', tx, y, tw); y += lineH;
+      ctx.font = `bold ${textPx}px sans-serif`;
       let line = '';
+      const lines: string[] = [];
       for (const ch of a.itemName) {
-      if (ctx.measureText(line + ch).width > tw && line) {
-      if (y + nameLineH > numberY - 4) break;
-      ctx.fillText(line, tx, y, tw); y += nameLineH; line = ch;
-      } else line += ch;
+        if (ctx.measureText(line + ch).width > tw && line) { lines.push(line); line = ch; } else line += ch;
       }
-      if (line && y + fs(size.namePt) <= numberY - 2) ctx.fillText(line, tx, y, tw);
-      ctx.font = `bold ${fs(size.numberPt)}px monospace`; ctx.fillText(a.assetNumber, tx, numberY, tw);
+      if (line) lines.push(line);
+      for (const l of lines) { if (y + textPx > H - pad) break; ctx.fillText(l, tx, y, tw); y += lineH; }
+      if (a.originalLocation && y + textPx <= H - pad) { ctx.font = `${textPx}px sans-serif`; ctx.fillText(a.originalLocation, tx, y, tw); }
       return canvas;
   };
   useEffect(() => {
@@ -1216,7 +1222,7 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
         ) : (
           <p className="mb-3 text-sm text-slate-500">用一般印表機印 A4 標籤貼紙（一頁 2 欄 × 9 列，共 18 張）。列印時選 A4、邊界「無」或最小、縮放 100%。</p>
         )}
-        <p className="mb-3 text-sm text-slate-500">QR code 只含編號後七碼（最簡、好掃），完整編號與名稱印在旁邊，勾選財產後預覽於下方。</p>
+        <p className="mb-3 text-sm text-slate-500">QR code 只含編號後七碼（最簡、好掃），後七碼以 18 號字印在 QR 下方、文字 14 號，勾選財產後預覽於下方。</p>
         <input className={input} placeholder="搜尋編號、名稱或位置" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="my-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => setSelected(new Set(filtered.map((a) => a.id)))}>全選目前清單（{filtered.length}）</button>
@@ -1249,11 +1255,13 @@ function LabelsPage({ assets }: { assets: Asset[] }) {
           </div>
         ) : (
           <div className="label-3x7" key={a.id}>
-            <div className="label-3x7__qr" dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
+            <div className="label-3x7__qrcol">
+              <div className="label-3x7__qr" dangerouslySetInnerHTML={{ __html: qrSvgs[a.id] ?? '' }} />
+              <div className="label-3x7__number">{a.assetNumber.slice(-7)}</div>
+            </div>
             <div className="label-3x7__meta">
               <div className="label-3x7__school">日南國小</div>
               <div className="label-3x7__name">{a.itemName}</div>
-              <div className="label-3x7__number">{a.assetNumber}</div>
               <div className="label-3x7__loc">{a.originalLocation}</div>
             </div>
           </div>

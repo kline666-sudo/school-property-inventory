@@ -104,15 +104,14 @@ button {
   overflow: hidden;
   box-sizing: border-box;
 }
-.label-3x7__qr {
-  flex: 0 0 26mm;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.label-3x7__qrcol {
+  flex: 0 0 28mm;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5mm;
 }
+.label-3x7__qr { display: flex; align-items: center; justify-content: center; }
 .label-3x7__qr svg {
-  width: 26mm;
-  height: 26mm;
+  width: 19mm;
+  height: 19mm;
   display: block;
   shape-rendering: crispEdges; /* 讓黑白色塊邊緣銳利，減少列印暈邊 */
 }
@@ -120,14 +119,14 @@ button {
   flex: 1;
   min-width: 0; /* 確保 flex 子元素能正確觸發 ellipsis 截斷 */
 }
-.label-3x7__school { font-size: 9pt; color: #475569; }
+.label-3x7__school { font-size: 14pt; color: #475569; line-height: 1.2; }
 .label-3x7__name {
   font-size: 14pt; font-weight: 700; line-height: 1.25;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.label-3x7__number { font-family: ui-monospace, monospace; font-size: 13pt; font-weight: 700; word-break: break-all; }
+.label-3x7__number { font-family: ui-monospace, monospace; font-size: 18pt; font-weight: 700; line-height: 1.1; text-align: center; white-space: nowrap; }
 .label-3x7__loc {
-  font-size: 9pt; color: #475569;
+  font-size: 14pt; color: #475569; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 @media print {
